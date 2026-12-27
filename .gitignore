@@ -37,3 +37,6 @@ workers/oauth/.wrangler
 .claude/worktrees/
 
 .claude/peer-link/
+
+# Real HoYoLAB responses: contain account data, never commit
+dev_sample*
