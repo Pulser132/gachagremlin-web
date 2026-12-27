@@ -109,6 +109,11 @@ A character exempt from one Challenge period's restrictions, and so never a Bann
 character in it.
 _Avoid_: Fortune Sailmate (buffed, but not exempt)
 
+**Conflict**:
+A choice in a player's plan that breaks a rule of the Challenge period. It is shown with its
+reason and left for the player to fix, never prevented. An unfinished plan is not a Conflict.
+_Avoid_: Error, Invalid (of the whole plan)
+
 **Unused Light Cone**:
 A Light Cone equipped on a Banned character, and so free to move to someone usable. One
 held by a character merely left out of the Challenge team doesn't count.
