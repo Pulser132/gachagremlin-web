@@ -73,6 +73,47 @@ group definitions. Distinct from the Banners tab: Wishes answers "where do I sta
 pity"; Banners answers "what's live right now and who's in it."
 _Avoid_: Banners (see above — a different tab, a different data source)
 
+**Isee's Odyssey**:
+A Star Rail endgame mode in which a player forms one large Challenge team, then splits it
+into teams of four across a series of stages.
+_Avoid_: Isee's Journey (the wiki's current name for it; the official post says Odyssey)
+
+**Challenge period**:
+One fixed run of Isee's Odyssey, with its own bans, special characters and bosses.
+_Avoid_: Season, Phase, Event (see above)
+
+**Challenge team**:
+The full set of characters a player brings into a Challenge period, from which every
+stage's team is drawn.
+_Avoid_: Roster (everyone the player owns), Team alone (ambiguous with a stage's four)
+
+**Roster**:
+Every character a player owns, whether or not they are usable in a given Challenge period.
+_Avoid_: Challenge team (the subset brought into the mode)
+
+**Banned character**:
+A character who can't be deployed in a Challenge period because of its Path or element
+restrictions.
+_Avoid_: Unowned (a different reason for being unavailable), Hide rule (unrelated)
+
+**Trial character**:
+A character lent to every player for one Challenge period, whether or not they own it.
+_Avoid_: Borrowed character (lent by a friend, and chosen by the player)
+
+**Fortune Sailmate**:
+A character who is buffed for one Challenge period. Can also be a Trial character.
+_Avoid_: Buffed character
+
+**Fairwind Sailmate**:
+A character exempt from one Challenge period's restrictions, and so never a Banned
+character in it.
+_Avoid_: Fortune Sailmate (buffed, but not exempt)
+
+**Unused Light Cone**:
+A Light Cone equipped on a Banned character, and so free to move to someone usable. One
+held by a character merely left out of the Challenge team doesn't count.
+_Avoid_: Unequipped Light Cone (one held by nobody)
+
 ## Where things live
 
 - `src/data/wiki/` — MediaWiki Action API client, per-game config, wikitext/
