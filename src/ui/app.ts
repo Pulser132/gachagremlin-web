@@ -51,13 +51,15 @@ const EVENT_SORT_OPTIONS: { value: EventSortOrder; label: string }[] = [
 ];
 const REGIONS: Region[] = ['America', 'Europe', 'Asia', 'SAR'];
 
-type ViewMode = 'events' | 'wishes' | 'banners' | 'timeline' | 'codes';
+type ViewMode = 'events' | 'wishes' | 'banners' | 'timeline' | 'codes' | 'endgame';
 const VIEWS: { key: ViewMode; label: string }[] = [
   { key: 'events', label: 'Events' },
   { key: 'wishes', label: 'Wishes' },
   { key: 'banners', label: 'Banners' },
   { key: 'timeline', label: 'Timeline' },
   { key: 'codes', label: 'Codes' },
+  // PROTOTYPE (#111): dev server only
+  ...(import.meta.env.DEV ? [{ key: 'endgame' as const, label: 'Endgame' }] : []),
 ];
 
 const wikiSource = new WikiSource();
@@ -318,6 +320,21 @@ export function mountApp(root: HTMLElement): void {
       opt.hidden = opt.value === 'SAR' && game !== 'genshin';
     });
     regionSelect.value = region;
+
+    // PROTOTYPE (#111): Endgame tab, Star Rail only, dev server only
+    viewButtons[VIEWS.findIndex((v) => v.key === 'endgame')]?.toggleAttribute('hidden', game !== 'hsr');
+    if (view === 'endgame' && game !== 'hsr') view = 'events';
+    if (import.meta.env.DEV && view === 'endgame') {
+      controls.hidden = true;
+      status.hidden = true;
+      reminderBanner.hidden = true;
+      const { renderEndgamePrototype } = await import('./endgamePrototype/index.ts');
+      if (myGen !== renderGen) return;
+      main.replaceChildren(renderEndgamePrototype());
+      main.setAttribute('aria-busy', 'false');
+      return;
+    }
+    controls.hidden = false;
 
     const wishesMode = view === 'wishes';
     const bannersMode = view === 'banners';
