@@ -82,6 +82,11 @@ _Avoid_: Isee's Journey (the wiki's current name for it; the official post says 
 One fixed run of Isee's Odyssey, with its own bans, special characters and bosses.
 _Avoid_: Season, Phase, Event (see above)
 
+**Preview**:
+Information about a Challenge period that was announced before it could be confirmed, and
+so may still change. Distinct from information that hasn't been announced at all.
+_Avoid_: Draft, Leak
+
 **Challenge team**:
 The full set of characters a player brings into a Challenge period, from which every
 stage's team is drawn.
