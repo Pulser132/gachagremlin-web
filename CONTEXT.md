@@ -92,9 +92,28 @@ The full set of characters a player brings into a Challenge period, from which e
 stage's team is drawn.
 _Avoid_: Roster (everyone the player owns), Team alone (ambiguous with a stage's four)
 
+**Plan**:
+A player's Challenge team for one Challenge period, together with which characters play
+each stage. An account has one per period.
+_Avoid_: Challenge team (only the characters, not their stages), Build
+
+**Shared roster**:
+A copy of another player's Roster that they passed on, used to plan for them. It belongs
+to no account.
+_Avoid_: Roster (the player's own), Account
+
+**Custom plan**:
+A Plan built from a Shared roster, kept apart from the player's own Plans.
+_Avoid_: Guest plan
+
 **Roster**:
 Every character a player owns, whether or not they are usable in a given Challenge period.
 _Avoid_: Challenge team (the subset brought into the mode)
+
+**Hand mark**:
+A player's own statement that they own a character, kept apart from what a Roster import
+says and able to be taken back.
+_Avoid_: Manual import
 
 **Banned character**:
 A character who can't be deployed in a Challenge period because of its Path or element
