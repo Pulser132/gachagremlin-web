@@ -73,6 +73,7 @@ export const filled = (p: Plan) => activeStages(p).reduce((n, s) => n + p.stages
 
 export interface Toast { text: string; undo?: () => void }
 export const ui = {
+  plan: 'mine', // shared, so the board shows the plan being edited
   toast: null as Toast | null,
   held: null as string | null, // character picked up, waiting for a slot
   rerender: () => {},

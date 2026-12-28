@@ -64,7 +64,7 @@ export function tile(p: Plan, k: string, opts: { onclick?: () => void; inTeam?: 
     opts.showUses && pips(p, k));
 }
 
-export const filters = { q: '', path: '', element: '', show: 'all' as 'all' | 'owned' | 'usable' };
+export const filters = { q: '', path: '', element: '', show: 'all' as 'all' | 'owned' | 'usable' | 'banned' };
 export function filterBar(): HTMLElement {
   const sel = (label: string, key: 'path' | 'element', opts: string[], bans: string[]) => {
     const s = h('select', { 'aria-label': label, 'data-fk': `f-${key}`, onchange: (e: Event) => { filters[key] = (e.target as HTMLSelectElement).value; ui.rerender(); } },
@@ -76,7 +76,7 @@ export function filterBar(): HTMLElement {
   return h('div', { class: 'eg-filters' },
     h('input', { type: 'search', placeholder: 'Search name', value: filters.q, 'data-fk': 'f-q', oninput: (e: Event) => { filters.q = (e.target as HTMLInputElement).value; ui.rerender(); } }),
     sel('Path', 'path', PATHS, BANNED_PATHS), sel('element', 'element', ELEMENTS, BANNED_ELEMENTS),
-    ...(['all', 'owned', 'usable'] as const).map((v) => btn(v === 'all' ? 'Everyone' : v === 'owned' ? 'Owned' : 'Usable now', () => { filters.show = v; ui.rerender(); }, filters.show === v ? 'on' : '')));
+    ...([['all', 'Everyone'], ['owned', 'Owned'], ['usable', 'Usable now'], ['banned', 'Banned']] as const).map(([v, label]) => btn(label, () => { filters.show = v; ui.rerender(); }, filters.show === v ? 'on' : '')));
 }
 export function filteredKeys(p: Plan): string[] {
   const rank = (k: string) => (banned(p, k) ? 3 : TRIAL.has(k) || owned(p, k) ? 0 : 2);
@@ -87,6 +87,7 @@ export function filteredKeys(p: Plan): string[] {
     if (filters.element && c.element !== filters.element) return false;
     if (filters.show === 'owned' && !owned(p, k)) return false;
     if (filters.show === 'usable' && rank(k) !== 0) return false;
+    if (filters.show === 'banned' && !banned(p, k)) return false;
     return true;
   }).sort((a, b) => rank(a) - rank(b) || charOf(p, b).rarity - charOf(p, a).rarity || charOf(p, a).name.localeCompare(charOf(p, b).name));
 }

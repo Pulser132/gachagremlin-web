@@ -2,17 +2,17 @@
 import { activeStages, charOf, clearSlot, conflictList, filled, isElite, place, PLANS, removeFromTeam, stagesOf, toggleTeam, ui, type Plan, type StageId } from './model.ts';
 import { btn, charOptions, coneCount, filterBar, filteredKeys, h, lightCones, pasteRoster, planActions, stageMeta, tile } from './parts.ts';
 
-const s = { plan: 'mine', pane: 'roster', focus: null as string | null, cones: false };
+const s = { pane: 'roster', focus: null as string | null, cones: false };
 
-export const name = 'Workbench: three columns';
+export const name = 'Edit';
 export function render(): HTMLElement {
-  const p = PLANS.find((x) => x.id === s.plan)!;
+  const p = PLANS.find((x) => x.id === ui.plan)!;
   const past = p.kind === 'past';
-  const pick = h('select', { 'aria-label': 'Plan', 'data-fk': 'plan', onchange: (e: Event) => { const v = (e.target as HTMLSelectElement).value; if (v === 'new') pasteRoster(); else { s.plan = v; s.focus = ui.held = null; } ui.rerender(); } },
+  const pick = h('select', { 'aria-label': 'Plan', 'data-fk': 'plan', onchange: (e: Event) => { const v = (e.target as HTMLSelectElement).value; if (v === 'new') pasteRoster(); else { ui.plan = v; s.focus = ui.held = null; } ui.rerender(); } },
     h('optgroup', { label: 'Current' }, h('option', { value: 'mine' }, PLANS[0].label)),
     h('optgroup', { label: 'Custom plans (this device)' }, h('option', { value: 'kai' }, PLANS[1].label), h('option', { value: 'new' }, '+ Paste a roster…')),
     h('optgroup', { label: 'Past (read-only)' }, h('option', { value: 'past' }, PLANS[2].label))) as HTMLSelectElement;
-  pick.value = s.plan;
+  pick.value = ui.plan;
   const n = conflictList(p).length;
   return h('div', { class: `va ${past ? 'past' : ''} pane-${s.pane}` },
     h('div', { class: 'va-bar' }, pick,

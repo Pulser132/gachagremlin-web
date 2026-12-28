@@ -49,8 +49,6 @@
 .eg-stagemeta { display: flex; flex-direction: column; font-size: .75rem; }
 .eg-stagemeta small { color: var(--text-muted); }
 .eg-toast { position: fixed; bottom: 4.5rem; left: 50%; transform: translateX(-50%); z-index: 40; display: flex; gap: .6rem; align-items: center; width: max-content; max-width: 92vw; padding: .5rem .8rem; border-radius: 10px; background: var(--surface-raised); border: 1px solid var(--accent); }
-.eg-switch { position: fixed; bottom: .5rem; left: 50%; transform: translateX(-50%); z-index: 60; display: flex; gap: .6rem; align-items: center; white-space: nowrap; padding: .3rem .5rem; border-radius: 999px; background: #ff2fb3; color: #000; font-weight: 700; box-shadow: 0 4px 14px #0008; }
-.eg-switch .eg-btn { background: #000; color: #fff; border-radius: 999px; }
 .eg-dialog { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 12px; width: min(28rem, 92vw); }
 .eg-dialog textarea { width: 100%; box-sizing: border-box; }
 
@@ -72,7 +70,7 @@
   .va-cols { grid-template-columns: 1fr !important; }
   .va-cols > section { max-height: none; border: 0; padding: 0; }
   .va:not(.past).pane-roster .va-cols > :not(.va-roster), .va:not(.past).pane-team .va-cols > :not(.va-team), .va:not(.past).pane-stages .va-cols > :not(.va-stages) { display: none; }
-  .va-phonenav { display: grid; grid-template-columns: repeat(3, 1fr); gap: .3rem; position: fixed; left: 0; right: 0; bottom: 3.2rem; z-index: 30; padding: .4rem; background: var(--ink); border-top: 1px solid var(--border); }
+  .va-phonenav { display: grid; grid-template-columns: repeat(3, 1fr); gap: .3rem; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; padding: .4rem; background: var(--ink); border-top: 1px solid var(--border); }
   .va-meta { display: none; }
   .va-row:has(.va-meta button) { flex-wrap: wrap; }
   .va-row:has(.va-meta button) .va-meta { display: block; }
@@ -89,42 +87,9 @@
 .vb-card.elite { border-color: var(--accent-2); border-width: 2px; }
 .vb-card header { display: flex; justify-content: space-between; align-items: center; }
 .vb-slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .3rem; margin-top: .4rem; }
-.vb-slots .eg-slot { min-height: 80px; }
-.vb-drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(26rem, 100%); z-index: 50; overflow: auto; padding: 0 .8rem 6rem; box-sizing: border-box; background: var(--ink); border-left: 2px solid var(--accent); box-shadow: -10px 0 30px #0009; }
-.vb-drawer > header { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center; background: var(--ink); }
-@media (min-width: 901px) { #app:has(.vb.open) { margin-right: 26rem; } }
-@media (max-width: 900px) { .vb-drawer { top: 30vh; width: 100%; border-left: 0; border-top: 2px solid var(--accent); border-radius: 16px 16px 0 0; } .vb-board { grid-template-columns: 1fr; } .vb-tray .vb-trayhead .eg-btn { font-size: .75rem; } }
+.vb-slots .eg-empty { min-height: 80px; }
+@media (max-width: 900px) { .vb-board { grid-template-columns: 1fr; } .vb-tray .vb-trayhead .eg-btn { font-size: .75rem; } }
 
-/* C */
-.vc { max-width: 1200px; margin: 0 auto; }
-.vc-crumb { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
-.vc-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: .3rem; list-style: none; padding: 0; }
-.vc-steps .eg-btn { width: 100%; }
-.vc-card { display: flex; flex-direction: column; gap: .2rem; text-align: left; width: 100%; margin-bottom: .5rem; padding: .9rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
-.vc-card.own { border: 2px solid var(--accent); }
-.vc-card.past { border-style: dashed; }
-.vc-meter { display: grid; grid-template-columns: repeat(24, 1fr); gap: 2px; margin: .5rem 0; }
-.vc-meter i { height: 8px; border-radius: 2px; background: var(--border); }
-.vc-meter i.on { background: var(--accent); }
-.vc-matrix { overflow: auto; max-height: 70vh; margin-top: .5rem; }
-.vc-matrix table { border-collapse: collapse; }
-.vc-matrix th, .vc-matrix td { border: 1px solid var(--border); padding: 2px; text-align: center; }
-.vc-matrix thead th { position: sticky; top: 0; z-index: 2; background: var(--surface-raised); min-width: 44px; }
-.vc-matrix thead th.elite { border-bottom: 3px solid var(--accent-2); }
-.vc-matrix thead small { display: block; font-weight: 400; color: var(--text-muted); }
-.vc-matrix tbody th { position: sticky; left: 0; background: var(--surface); display: flex; gap: .4rem; align-items: center; text-align: left; white-space: nowrap; }
-.vc-matrix tbody th .eg-face { width: 32px; height: 32px; }
-.vc-matrix tbody th span:last-child { display: flex; flex-direction: column; }
-.vc-matrix tr.conflict th { color: var(--pity-late); }
-.vc-cell { width: 42px; height: 34px; border: 0; background: none; color: #0d0d11; cursor: pointer; font-weight: 700; }
-.vc-cell.on { background: var(--accent); border-radius: 6px; }
-.vc-one { display: none; }
-.vc-pager { display: flex; justify-content: space-between; align-items: center; gap: .5rem; text-align: center; }
-.vc-slots, .vc-past > div { display: flex; gap: .35rem; align-items: center; margin: .4rem 0; }
-.vc-past b { width: 5rem; }
-.vc-conflict { display: flex; justify-content: space-between; gap: .5rem; padding: .3rem 0; border-top: 1px solid var(--border); }
-.vc-review { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; }
-@media (max-width: 700px) { .vc-matrix, .vc-choice + .vc-matrix { display: none; } .vc-one { display: block; } }
 #app:has(.eg) .controls { display: none; }
 #app:has(.eg) .view-tabs { flex-wrap: wrap; }
 .va-bar, .va-cols, .va-cols > section { min-width: 0; }
