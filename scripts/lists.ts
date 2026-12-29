@@ -21,7 +21,7 @@ import { GAME_KEYS } from '../src/data/wiki/games.ts';
 import { PORTRAIT_CONFIGS } from '../src/data/wishes/portraits/config.ts';
 import { fetchCharacters, fetchLightCones, renderCharacters, renderLightCones } from './characterLists.ts';
 import { portraitConstName, renderManifest, sweepGame } from './portraits.ts';
-import { BLOCKLIST_PATH, planList, summarise, type QueueSummary } from './reviewQueue.ts';
+import { BLOCKLIST_PATH, planList, summarise, type ListSummary, type QueueSummary } from './reviewQueue.ts';
 import type { GameKey } from '../src/types.ts';
 
 export interface Blocklist {
@@ -45,7 +45,7 @@ async function readCommitted(url: URL, name: string): Promise<any> {
 }
 
 export interface Planned {
-  summary: QueueSummary['lists'][number];
+  summary: ListSummary;
   path: URL;
   source: string;
 }

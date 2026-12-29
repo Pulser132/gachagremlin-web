@@ -6,7 +6,7 @@
  * Run: `npx tsx scripts/ci-queue-decide.ts <summary-file>`
  */
 import { appendFileSync, readFileSync } from 'node:fs';
-import { decide, renderIssueBody, renderPrBody, type QueueSummary } from './reviewQueue.ts';
+import { hasRemovals, renderIssueBody, renderPrBody, type QueueSummary } from './reviewQueue.ts';
 
 function setOutput(outputFile: string, name: string, value: string): void {
   const delimiter = `ghadelim_${Math.random().toString(36).slice(2)}`;
@@ -21,10 +21,10 @@ function main(): void {
   if (!outputFile) throw new Error('GITHUB_OUTPUT is not set — this script is meant to run inside a workflow step');
 
   const summary: QueueSummary = JSON.parse(readFileSync(summaryPath, 'utf8'));
-  const { hasRemovals } = decide(summary);
+  const removals = hasRemovals(summary);
 
-  setOutput(outputFile, 'has_removals', String(hasRemovals));
-  if (hasRemovals) setOutput(outputFile, 'issue_body', renderIssueBody(summary));
+  setOutput(outputFile, 'has_removals', String(removals));
+  if (removals) setOutput(outputFile, 'issue_body', renderIssueBody(summary));
   else setOutput(outputFile, 'pr_body', renderPrBody(summary));
 }
 

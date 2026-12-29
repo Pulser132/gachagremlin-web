@@ -93,20 +93,24 @@ export function namesFromSweeps(
   return { icons: [...icons], spellings: [...spellings] };
 }
 
-/** Walks a `list=` query to exhaustion, following continuation tokens. */
-export async function sweep(host: string, list: string, params: Record<string, string | number>): Promise<string[]> {
-  const titles: string[] = [];
+/** Walks a query to exhaustion, following continuation tokens, and collects
+ *  `query[key]` from every page of results. */
+export async function paginate(host: string, params: Record<string, string | number>, key: string): Promise<any[]> {
+  const entries: any[] = [];
   let cont: Record<string, string> = {};
   for (let page = 0; page < MAX_PAGES; page++) {
-    const data = await api(host, { action: 'query', list, ...params, ...cont }, USER_AGENT);
-    for (const entry of data.query?.[list] ?? []) {
-      const title = entry.title ?? entry.name;
-      if (typeof title === 'string') titles.push(title);
-    }
-    if (!data.continue) return titles;
+    const data = await api(host, { action: 'query', ...params, ...cont }, USER_AGENT);
+    entries.push(...(data.query?.[key] ?? []));
+    if (!data.continue) return entries;
     cont = data.continue;
   }
-  throw new Error(`${host}: list=${list} still paginating after ${MAX_PAGES} requests`);
+  throw new Error(`${host}: query for ${key} still paginating after ${MAX_PAGES} requests`);
+}
+
+/** The titles a `list=` query returns. */
+export async function sweep(host: string, list: string, params: Record<string, string | number>): Promise<string[]> {
+  const entries = await paginate(host, { list, ...params }, list);
+  return entries.map((e) => e.title ?? e.name).filter((t) => typeof t === 'string');
 }
 
 export async function sweepGame(game: GameKey): Promise<Set<string>> {

@@ -248,7 +248,8 @@ human reading the names. Re-run with `npm run gen:lists -- --force` to accept it
 
 [`.github/workflows/portraits.yml`](.github/workflows/portraits.yml) runs the same generator every
 Monday. New and changed entries collect in one pull request; merging it publishes them. A removal
-holds the pull request back and opens an issue. While either is waiting, the maintainer is assigned
+holds the pull request back (closing one already open) and opens an issue, which closes itself once a
+sweep finds nothing missing. While either is waiting, the maintainer is assigned
 and mentioned on Discord each week.
 
 To refuse an entry, add it to `scripts/queue-blocklist.json` on `main` (characters and Light Cones by

@@ -9,11 +9,10 @@
  * Trailblazer page is marked upcoming while one Path is, and that Path already
  * has an id.
  */
-import { api } from '../src/data/wiki/client.ts';
-import { GAME_CONFIGS, USER_AGENT } from '../src/data/wiki/games.ts';
+import { GAME_CONFIGS } from '../src/data/wiki/games.ts';
 import type { CharacterEntry, LightConeEntry } from '../src/data/endgame/entries.ts';
 import type { Element, Path } from '../src/data/endgame/periods.ts';
-import { quote, sweep } from './portraits.ts';
+import { paginate, quote, sweep } from './portraits.ts';
 
 const HOST = GAME_CONFIGS.hsr.host;
 
@@ -136,22 +135,11 @@ export function renderLightCones(list: LightConeEntry[]): string {
 
 // --- Network ---
 
-async function query(params: Record<string, string | number>): Promise<any[]> {
-  const pages: any[] = [];
-  let cont: Record<string, string> = {};
-  do {
-    const data = await api(HOST, { action: 'query', ...params, ...cont }, USER_AGENT);
-    pages.push(...(data.query?.pages ?? []));
-    cont = data.continue;
-  } while (cont);
-  return pages;
-}
-
 const CONTENT = { prop: 'revisions', rvprop: 'content', rvslots: 'main' };
 const contentOf = (page: any): string | undefined => page?.revisions?.[0]?.slots?.main?.content;
 
 async function moduleRows(name: string): Promise<LuaRow[]> {
-  const [page] = await query({ ...CONTENT, titles: `Module:Card/${name}` });
+  const [page] = await paginate(HOST, { ...CONTENT, titles: `Module:Card/${name}` }, 'pages');
   const source = contentOf(page);
   if (!source) throw new Error(`${HOST}: Module:Card/${name} has no content`);
   return parseLuaRows(source);
@@ -162,12 +150,8 @@ async function category(name: string): Promise<Set<string>> {
 }
 
 async function formDates(): Promise<Map<string, string | null>> {
-  const pages = await query({
-    ...CONTENT,
-    generator: 'categorymembers',
-    gcmtitle: 'Category:Adaptive Paths',
-    gcmlimit: 50,
-  });
+  const params = { ...CONTENT, generator: 'categorymembers', gcmtitle: 'Category:Adaptive Paths', gcmlimit: 50 };
+  const pages = await paginate(HOST, params, 'pages');
   const dates = new Map<string, string | null>();
   for (const page of pages) {
     const source = contentOf(page);

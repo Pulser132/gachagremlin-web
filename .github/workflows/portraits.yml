@@ -65,6 +65,27 @@ jobs:
               --body "$BODY"
           fi
 
+      # An earlier week's pull request must not stay mergeable while a removal
+      # waits. A later clean run opens it again.
+      - name: Hold back the queue pull request
+        if: steps.decide.outputs.has_removals == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -n "$(gh pr list --state open --head "$QUEUE_BRANCH" --json number --jq '.[].number')" ]; then
+            gh pr close "$QUEUE_BRANCH" --delete-branch \
+              --comment "Held back: entries disappeared from the wiki. A later run without removals opens a new pull request."
+          fi
+
+      - name: Close the removal tracking issue once nothing is gone
+        if: steps.decide.outputs.has_removals == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for issue in $(gh issue list --state open --label "$REMOVAL_LABEL" --json number --jq '.[].number'); do
+            gh issue close "$issue" --comment "The latest sweep found nothing missing."
+          done
+
       # Runs even with nothing to change, so that a pull request whose entries
       # have all been blocked or merged is closed.
       - name: Open or update the queue pull request
@@ -92,7 +113,8 @@ jobs:
           for waiting in "$pr" "$issue"; do
             if [ -n "$waiting" ]; then
               gh api "repos/$GITHUB_REPOSITORY/issues/${waiting%% *}/assignees" \
-                -f "assignees[]=$GITHUB_REPOSITORY_OWNER" --silent
+                -f "assignees[]=$GITHUB_REPOSITORY_OWNER" --silent ||
+                echo "::warning::Could not assign #${waiting%% *}"
             fi
           done
           PR_URL="${pr#* }" ISSUE_URL="${issue#* }" \

@@ -62,18 +62,18 @@ export function summarise<T>(
   label: string,
   committed: ReadonlyMap<string, T> | null,
   plan: ListPlan<T>,
-  describe: (entry: T, key: string) => string,
+  describe: (entry: T) => string,
 ): ListSummary {
   // A name-only list is keyed by the name itself, so it isn't printed twice.
   const line = (key: string, entry: T) => {
-    const text = describe(entry, key);
+    const text = describe(entry);
     return text === key ? key : `${text} (\`${key}\`)`;
   };
   return {
     label,
     added: plan.added.map((k) => line(k, plan.entries.get(k)!)),
     changed: plan.changed.map((k) => {
-      const was = describe(committed!.get(k)!, k);
+      const was = describe(committed!.get(k)!);
       return `${was} → ${line(k, plan.entries.get(k)!)}`;
     }),
     removed: plan.removed.map((k) => line(k, committed!.get(k)!)),
@@ -81,15 +81,9 @@ export function summarise<T>(
   };
 }
 
-export interface Decision {
-  hasRemovals: boolean;
-  hasPending: boolean;
-}
-
-export function decide(summary: QueueSummary): Decision {
-  const hasRemovals = summary.lists.some((l) => l.refused);
-  const hasPending = !hasRemovals && summary.lists.some((l) => l.added.length + l.changed.length > 0);
-  return { hasRemovals, hasPending };
+/** Whether any list would lose an entry, which holds the whole run back. */
+export function hasRemovals(summary: QueueSummary): boolean {
+  return summary.lists.some((l) => l.refused);
 }
 
 function sections(summary: QueueSummary, heading: string, pick: (l: ListSummary) => string[]): string[] {
@@ -152,7 +146,11 @@ export function discordMessage({ userId, prUrl, issueUrl, summary }: Notice) {
   ].join('\n');
   const foot = `To refuse an entry, add it to \`${BLOCKLIST_PATH}\` on main.`;
 
-  const names = (summary?.lists ?? []).flatMap((l) => l.added.map((e) => `• ${e} (${l.label})`));
+  // A run with a removal queues nothing, so it names what is gone instead.
+  const gone = summary !== null && hasRemovals(summary);
+  const names = (summary?.lists ?? []).flatMap((l) =>
+    (gone ? l.removed : l.added).map((e) => `• ${e} (${l.label})`),
+  );
   // Room left for names once the fixed parts and an "and N more" line are in.
   let room = DISCORD_LIMIT - head.length - foot.length - 40;
   const shown: string[] = [];
@@ -164,7 +162,7 @@ export function discordMessage({ userId, prUrl, issueUrl, summary }: Notice) {
   if (shown.length < names.length) shown.push(`…and ${names.length - shown.length} more`);
 
   return {
-    content: [head, ...(shown.length ? ['New:', ...shown] : []), foot].join('\n'),
+    content: [head, ...(shown.length ? [gone ? 'Gone:' : 'New:', ...shown] : []), foot].join('\n'),
     allowed_mentions: { users: userId ? [userId] : [] },
   };
 }

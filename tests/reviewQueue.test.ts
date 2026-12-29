@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  decide,
   discordMessage,
+  hasRemovals,
   planList,
   renderIssueBody,
   renderPrBody,
@@ -60,22 +60,15 @@ describe('the weekly run', () => {
   };
 
   it('queues a pull request for new and changed entries', () => {
-    expect(decide(additions)).toEqual({ hasRemovals: false, hasPending: true });
+    expect(hasRemovals(additions)).toBe(false);
     const body = renderPrBody(additions);
     expect(body).toMatch(/New[\s\S]*Kafka \(`2`\)[\s\S]*Changed[\s\S]*Acheron → Acheron II \(`1`\)/);
     expect(body).toContain('scripts/queue-blocklist.json');
   });
 
   it('holds the pull request back when any list has a removal', () => {
-    expect(decide(removal)).toEqual({ hasRemovals: true, hasPending: false });
+    expect(hasRemovals(removal)).toBe(true);
     expect(renderIssueBody(removal)).toContain('Arrows (`9`)');
-  });
-
-  it('has nothing to do when nothing differs', () => {
-    expect(decide({ lists: [list('characters', { '1': 'a' }, { '1': 'a' })] })).toEqual({
-      hasRemovals: false,
-      hasPending: false,
-    });
   });
 });
 
@@ -94,6 +87,13 @@ describe('discordMessage', () => {
   it('still reminds about a waiting issue when the run produced no summary', () => {
     const msg = discordMessage({ userId: '42', prUrl: '', issueUrl: 'https://x/issues/2', summary: null })!;
     expect(msg.content).toContain('https://x/issues/2');
+  });
+
+  it('names what is gone, not what is new, when a removal holds the run', () => {
+    const held: QueueSummary = { lists: [...summary.lists, list('lightcones', { '9': 'Arrows' }, {})] };
+    const msg = discordMessage({ userId: '42', prUrl: '', issueUrl: 'https://x/issues/2', summary: held })!;
+    expect(msg.content).toContain('Arrows');
+    expect(msg.content).not.toContain('Kafka');
   });
 
   it('says nothing when the queue is empty', () => {
