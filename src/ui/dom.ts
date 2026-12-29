@@ -1,0 +1,28 @@
+/** Small DOM builders for the Endgame tab. */
+export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text) node.textContent = text;
+  return node;
+}
+
+export function button(label: string, className: string, onClick: () => void): HTMLButtonElement {
+  const node = el('button', className, label);
+  node.type = 'button';
+  node.addEventListener('click', onClick);
+  return node;
+}
+
+/** Shows a native modal dialog that removes itself on close. It goes on
+ * <body> so the per-game tokens on <html> still apply. */
+export function openDialog(className: string, build: (dialog: HTMLDialogElement) => void): void {
+  const dialog = el('dialog', className);
+  build(dialog);
+  dialog.addEventListener('close', () => dialog.remove());
+  document.body.appendChild(dialog);
+  try {
+    dialog.showModal();
+  } catch {
+    dialog.setAttribute('open', ''); // test DOMs without full <dialog> support
+  }
+}

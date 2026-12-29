@@ -1,7 +1,16 @@
-/** The Star Rail Endgame tab: its header and Isee's Odyssey's stage rows. */
+/** The Star Rail Endgame tab: its header, the Roster pane and Isee's Odyssey's
+ * stage rows, or a start panel in their place when there is no account. */
+import { scheduleSync } from '../data/cloud/sync.ts';
 import { ASSUMED_RULES, DEFAULT_STAGES, serverUnix, type ShownPeriod, type Stage } from '../data/endgame/periods.ts';
+import type { RosterFilters } from '../data/endgame/roster.ts';
+import { isUid, UID_HINT } from '../data/endgame/rosterImport.ts';
+import { loadRoster } from '../data/endgame/rosterStore.ts';
+import { ensureAccount, getActiveAccount } from '../data/wishes/store.ts';
 import type { Region } from '../types.ts';
+import { button, el } from './dom.ts';
 import { formatAbsolute } from './format.ts';
+import { openRosterImportDialog } from './rosterImportDialog.ts';
+import { createRosterFilters, renderRosterPane } from './rosterPane.ts';
 
 const PREVIEW = 'Preview, may change';
 const DIFFICULTIES = [1, 2, 3, 4];
@@ -13,17 +22,11 @@ export interface EndgameState {
   difficulty: number;
   /** Chosen side per choice stage, e.g. { "7": "7B" }. */
   sides: Record<string, string>;
+  filters: RosterFilters;
 }
 
 export function createEndgameState(): EndgameState {
-  return { difficulty: PLANNED_DIFFICULTY, sides: {} };
-}
-
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text) node.textContent = text;
-  return node;
+  return { difficulty: PLANNED_DIFFICULTY, sides: {}, filters: createRosterFilters() };
 }
 
 function radio(name: string, value: string, label: string, checked: boolean, onPick: () => void): HTMLElement {
@@ -126,7 +129,47 @@ function stagesSection({ record }: ShownPeriod, state: EndgameState): HTMLElemen
   return section;
 }
 
-export function renderEndgameView(period: ShownPeriod, region: Region, state: EndgameState): HTMLElement {
+/** What a player with no account gets instead of the team and stages. */
+function startPanel(onChange: () => void): HTMLElement {
+  const panel = el('section', 'endgame-start');
+  const form = el('form', 'endgame-start-uid');
+  const label = el('label', '', 'UID ');
+  const input = el('input', 'uid-nickname-input');
+  input.inputMode = 'numeric';
+  label.appendChild(input);
+  const submit = el('button', 'uid-action', 'Use this UID');
+  const error = el('p', 'import-error');
+  error.setAttribute('role', 'alert');
+  error.hidden = true;
+  form.append(label, submit, error);
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const uid = input.value.trim();
+    if (!isUid(uid)) {
+      error.textContent = UID_HINT;
+      error.hidden = false;
+      return;
+    }
+    ensureAccount('hsr', uid);
+    onChange();
+    scheduleSync('merge');
+  });
+  panel.append(
+    el('h2', '', 'Start a plan'),
+    el('p', '', 'Type your UID, or import your Roster from HoYoLAB.'),
+    form,
+    button('Import a roster', 'import-button', () => openRosterImportDialog(onChange)),
+  );
+  return panel;
+}
+
+/** `onChange` redraws the tab after the account or its Roster changes. */
+export function renderEndgameView(
+  period: ShownPeriod,
+  region: Region,
+  state: EndgameState,
+  onChange: () => void = () => {},
+): HTMLElement {
   const view = el('div', 'endgame');
 
   const modes = el('nav', 'endgame-modes');
@@ -137,7 +180,8 @@ export function renderEndgameView(period: ShownPeriod, region: Region, state: En
   modes.appendChild(mode);
 
   const placeholder = el('p', 'endgame-placeholder empty');
-  const stages = stagesSection(period, state);
+  const uid = getActiveAccount('hsr')?.uid ?? null;
+  const stages = uid ? stagesSection(period, state) : startPanel(onChange);
   const showDifficulty = () => {
     const planned = state.difficulty === PLANNED_DIFFICULTY;
     stages.hidden = !planned;
@@ -162,6 +206,11 @@ export function renderEndgameView(period: ShownPeriod, region: Region, state: En
     el('span', 'endgame-dates', datesLine(period, region)),
   );
 
-  view.append(modes, difficulty, summary, assumedNote(), placeholder, stages);
+  const roster = renderRosterPane(uid, uid ? loadRoster(uid) : null, period.record, state.filters, onChange);
+  const main = el('div', 'endgame-main');
+  main.append(placeholder, stages);
+  const edit = el('div', 'endgame-edit');
+  edit.append(roster, main);
+  view.append(modes, difficulty, summary, assumedNote(), edit);
   return view;
 }

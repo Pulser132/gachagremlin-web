@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from 'vitest';
 import { PERIOD_RECORDS, type PeriodRecord, type ShownPeriod } from '../src/data/endgame/periods.ts';
+import { ensureAccount } from '../src/data/wishes/store.ts';
 import { formatAbsolute } from '../src/ui/format.ts';
 import { createEndgameState, renderEndgameView, type EndgameState } from '../src/ui/endgameView.ts';
 
@@ -19,7 +20,11 @@ const rows = (view: HTMLElement) => [...view.querySelectorAll<HTMLElement>('.end
 const radio = (view: HTMLElement, name: string, value: string) =>
   view.querySelector<HTMLInputElement>(`input[name="${name}"][value="${value}"]`)!;
 
-beforeEach(() => document.body.replaceChildren());
+beforeEach(() => {
+  document.body.replaceChildren();
+  // The stages show only once there is an account to plan for.
+  ensureAccount('hsr', '600000001');
+});
 
 describe('Endgame header', () => {
   it('shows period one with its bans as a Preview and its dates not announced', () => {

@@ -348,8 +348,12 @@ export function mountApp(root: HTMLElement): void {
       // Built from the repo's own period records: nothing to fetch or refresh.
       refreshBtn.hidden = true;
       lastUpdated.hidden = true;
+      const switching = document.activeElement?.matches('.endgame .uid-select');
       main.innerHTML = '';
-      main.appendChild(renderEndgameView(selectPeriod(PERIOD_RECORDS, region, Date.now()), region, endgameState));
+      const period = selectPeriod(PERIOD_RECORDS, region, Date.now());
+      main.appendChild(renderEndgameView(period, region, endgameState, () => void render()));
+      // Redrawing after an account switch must not drop the keyboard's place.
+      if (switching) main.querySelector<HTMLElement>('.endgame-account .uid-select')?.focus();
       main.setAttribute('aria-busy', 'false');
       return;
     }

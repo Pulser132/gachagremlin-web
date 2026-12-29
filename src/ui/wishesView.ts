@@ -66,11 +66,13 @@ export function renderWishesView(game: GameKey, onChange: () => void): HTMLEleme
 
   const header = el('div', { className: 'wishes-header' });
   header.appendChild(el('h2', { text: config.itemLabel }));
-  if (account) {
+  // A roster-only account (`updatedAt` 0) has never had pulls imported.
+  const pulls = account?.updatedAt ? account : null;
+  if (pulls) {
     header.appendChild(
       el('span', {
         className: 'wishes-meta',
-        text: `${account.items.length.toLocaleString()} ${config.itemLabel.toLowerCase()} · imported ${new Date(account.updatedAt).toLocaleDateString()}`,
+        text: `${pulls.items.length.toLocaleString()} ${config.itemLabel.toLowerCase()} · imported ${new Date(pulls.updatedAt).toLocaleDateString()}`,
       }),
     );
   }
@@ -79,7 +81,7 @@ export function renderWishesView(game: GameKey, onChange: () => void): HTMLEleme
   const importBtn = document.createElement('button');
   importBtn.type = 'button';
   importBtn.className = 'import-button';
-  importBtn.textContent = account ? `Re-import ${config.itemLabel}` : `Import ${config.itemLabel}`;
+  importBtn.textContent = pulls ? `Re-import ${config.itemLabel}` : `Import ${config.itemLabel}`;
   importBtn.addEventListener('click', () =>
     openImportDialog(game, (summary) => {
       pendingImportNotice = { game, summary };
@@ -90,7 +92,7 @@ export function renderWishesView(game: GameKey, onChange: () => void): HTMLEleme
   header.appendChild(importBtn);
   wrap.appendChild(header);
 
-  if (!account) {
+  if (!pulls) {
     wrap.appendChild(renderEmptyState(config.itemLabel));
     return wrap;
   }
@@ -110,8 +112,8 @@ export function renderWishesView(game: GameKey, onChange: () => void): HTMLEleme
     wrap.appendChild(label);
   }
 
-  wrap.appendChild(renderBannerCards(game, account, config, readHideBeginner()));
-  wrap.appendChild(renderHistoryTable(game, account));
+  wrap.appendChild(renderBannerCards(game, pulls, config, readHideBeginner()));
+  wrap.appendChild(renderHistoryTable(game, pulls));
 
   return wrap;
 }

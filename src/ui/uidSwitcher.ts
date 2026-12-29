@@ -6,6 +6,7 @@
  * `deleteAccount` in src/data/wishes/store.ts.
  */
 import { scheduleSync } from '../data/cloud/sync.ts';
+import { loadRoster } from '../data/endgame/rosterStore.ts';
 import { GAME_BANNER_CONFIGS } from '../data/wishes/banners.ts';
 import { deleteAccount, getActiveUid, listAccounts, loadAccount, setActiveUid, setNickname } from '../data/wishes/store.ts';
 import type { GameKey } from '../types.ts';
@@ -79,12 +80,15 @@ function openDeleteDialog(game: GameKey, uid: string, nickname: string | undefin
   const count = account?.items.length ?? 0;
   const itemLabel = GAME_BANNER_CONFIGS[game].itemLabel.toLowerCase();
 
+  const hasRoster = game === 'hsr' && loadRoster(uid) !== null;
+  const what = `all ${count} imported ${itemLabel}${hasRoster ? ' and its Roster' : ''}`;
+
   openDialog((dialog) => {
     dialog.appendChild(el('h2', { text: 'Remove account' }));
     dialog.appendChild(
       el('p', {
         className: 'uid-dialog-warning',
-        text: `This permanently deletes all ${count} imported ${itemLabel} for ${accountLabel(uid, nickname)} from this browser. It cannot be undone.`,
+        text: `This permanently deletes ${what} for ${accountLabel(uid, nickname)} from this browser. It cannot be undone.`,
       }),
     );
     dialog.appendChild(
@@ -98,7 +102,7 @@ function openDeleteDialog(game: GameKey, uid: string, nickname: string | undefin
     const checkbox = document.createElement('input');
     checkbox.type = 'checkbox';
     confirmRow.appendChild(checkbox);
-    confirmRow.appendChild(document.createTextNode(` I understand this deletes all ${itemLabel} for UID ${uid}.`));
+    confirmRow.appendChild(document.createTextNode(` I understand this deletes all ${itemLabel}${hasRoster ? ' and the Roster' : ''} for UID ${uid}.`));
     dialog.appendChild(confirmRow);
 
     const actions = el('div', { className: 'uid-dialog-actions' });
