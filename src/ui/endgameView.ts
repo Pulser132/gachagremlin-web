@@ -1,6 +1,5 @@
 /** The Star Rail Endgame tab: its header, the Roster pane and Isee's Odyssey's
  * stage rows, or a start panel in their place when there is no account. */
-import { scheduleSync } from '../data/cloud/sync.ts';
 import { ASSUMED_RULES, DEFAULT_STAGES, serverUnix, type ShownPeriod, type Stage } from '../data/endgame/periods.ts';
 import type { RosterFilters } from '../data/endgame/roster.ts';
 import { isUid, UID_HINT } from '../data/endgame/rosterImport.ts';
@@ -152,7 +151,6 @@ function startPanel(onChange: () => void): HTMLElement {
     }
     ensureAccount('hsr', uid);
     onChange();
-    scheduleSync('merge');
   });
   panel.append(
     el('h2', '', 'Start a plan'),
@@ -161,6 +159,25 @@ function startPanel(onChange: () => void): HTMLElement {
     button('Import a roster', 'import-button', () => openRosterImportDialog(onChange)),
   );
   return panel;
+}
+
+/** Names a control well enough to find it again after a redraw. */
+function focusKey(node: Element): string {
+  const input = node as HTMLInputElement;
+  const label = node.getAttribute('aria-label') ?? (node.tagName === 'INPUT' ? `${input.name}=${input.value}` : node.textContent);
+  return `${node.tagName} ${label}`;
+}
+
+/** Runs `draw`, which replaces the tab inside `container`, then puts the
+ * keyboard back on the same control, or on the account switcher if it's gone. */
+export function redrawKeepingFocus(container: HTMLElement, draw: () => void): void {
+  const focused = document.activeElement;
+  const key = focused && container.querySelector('.endgame')?.contains(focused) ? focusKey(focused) : null;
+  draw();
+  if (!key) return;
+  const controls = [...container.querySelectorAll<HTMLButtonElement>('button, input, select, summary')];
+  const same = controls.find((node) => !node.disabled && focusKey(node) === key);
+  (same ?? container.querySelector<HTMLElement>('.endgame-account .uid-select'))?.focus();
 }
 
 /** `onChange` redraws the tab after the account or its Roster changes. */
@@ -181,10 +198,11 @@ export function renderEndgameView(
 
   const placeholder = el('p', 'endgame-placeholder empty');
   const uid = getActiveAccount('hsr')?.uid ?? null;
-  const stages = uid ? stagesSection(period, state) : startPanel(onChange);
+  const stages = uid ? stagesSection(period, state) : null;
+  const start = uid ? null : startPanel(onChange);
   const showDifficulty = () => {
     const planned = state.difficulty === PLANNED_DIFFICULTY;
-    stages.hidden = !planned;
+    if (stages) stages.hidden = !planned;
     placeholder.hidden = planned;
     placeholder.textContent = planned ? '' : `No information is available yet for Difficulty ${state.difficulty}.`;
   };
@@ -208,7 +226,7 @@ export function renderEndgameView(
 
   const roster = renderRosterPane(uid, uid ? loadRoster(uid) : null, period.record, state.filters, onChange);
   const main = el('div', 'endgame-main');
-  main.append(placeholder, stages);
+  main.append(placeholder, (stages ?? start)!);
   const edit = el('div', 'endgame-edit');
   edit.append(roster, main);
   view.append(modes, difficulty, summary, assumedNote(), edit);

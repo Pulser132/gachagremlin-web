@@ -1,4 +1,8 @@
-/** Small DOM builders for the Endgame tab. */
+/** Small DOM builders shared by the Endgame tab and the account dialogs. */
+export function characterCount(count: number): string {
+  return `${count} character${count === 1 ? '' : 's'}`;
+}
+
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
   if (className) node.className = className;

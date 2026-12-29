@@ -98,7 +98,7 @@ export function rosterEntries(imported: readonly RosterCharacter[] | null, recor
 }
 
 /** Usable ones first, then the unowned, then the banned. */
-function group(entry: RosterEntry): number {
+function availabilityRank(entry: RosterEntry): number {
   if (entry.banned) return 2;
   return entry.owned || entry.trial ? 0 : 1;
 }
@@ -112,8 +112,8 @@ export function filterRoster(entries: RosterEntry[], { name, path, element, show
         (!path || e.path === path) &&
         (!element || e.element === element) &&
         (show !== 'owned' || e.owned) &&
-        (show !== 'usable' || group(e) === 0) &&
+        (show !== 'usable' || availabilityRank(e) === 0) &&
         (show !== 'banned' || e.banned),
     )
-    .sort((a, b) => group(a) - group(b) || b.rarity - a.rarity || a.name.localeCompare(b.name));
+    .sort((a, b) => availabilityRank(a) - availabilityRank(b) || b.rarity - a.rarity || a.name.localeCompare(b.name));
 }

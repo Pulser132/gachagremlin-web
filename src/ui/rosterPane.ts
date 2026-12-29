@@ -7,7 +7,7 @@ import type { PeriodRecord } from '../data/endgame/periods.ts';
 import { filterRoster, rosterEntries, type RosterEntry, type RosterFilters } from '../data/endgame/roster.ts';
 import { clearRoster, type Roster } from '../data/endgame/rosterStore.ts';
 import { portraitUrl } from '../data/wishes/portraits/resolve.ts';
-import { button, el, openDialog } from './dom.ts';
+import { button, characterCount, el, openDialog } from './dom.ts';
 import { openRosterImportDialog } from './rosterImportDialog.ts';
 import { renderUidSwitcher } from './uidSwitcher.ts';
 
@@ -22,11 +22,11 @@ const SHOW: [RosterFilters['show'], string][] = [
   ['banned', 'Banned'],
 ];
 
-const ROLES: [keyof RosterEntry & ('trial' | 'fortune' | 'fairwind'), string, string][] = [
-  ['trial', 'T', 'Trial character'],
-  ['fortune', '★', 'Fortune Sailmate'],
-  ['fairwind', '≋', 'Fairwind Sailmate'],
-];
+const ROLES = [
+  { key: 'trial', mark: 'T', title: 'Trial character', label: 'trial character' },
+  { key: 'fortune', mark: '★', title: 'Fortune Sailmate', label: 'Fortune Sailmate' },
+  { key: 'fairwind', mark: '≋', title: 'Fairwind Sailmate', label: 'Fairwind Sailmate' },
+] as const;
 
 function initials(name: string): string {
   return name.split(/[\s•()]+/).filter(Boolean).map((word) => word[0]).slice(0, 2).join('');
@@ -58,21 +58,21 @@ function tile(entry: RosterEntry): HTMLElement {
   const node = el('div', `endgame-tile rarity-${entry.rarity}`);
   node.classList.toggle('faded', !entry.owned);
   node.classList.toggle('banned', entry.banned);
-  const roles = ROLES.filter(([key]) => entry[key]);
+  const roles = ROLES.filter(({ key }) => entry[key]);
   const label = [
     entry.name,
     entry.path ?? 'Path unknown',
     entry.element ?? 'element unknown',
     entry.banned && 'banned',
     entry.owned ? 'owned' : 'not owned',
-    ...roles.map(([, , title]) => (title === 'Trial character' ? 'trial character' : title)),
+    ...roles.map((role) => role.label),
   ].filter(Boolean).join(', ');
   node.setAttribute('role', 'img');
   node.setAttribute('aria-label', label);
   node.title = label;
 
   const badges = el('span', 'endgame-badges');
-  for (const [key, mark, title] of roles) {
+  for (const { key, mark, title } of roles) {
     const badge = el('b', `endgame-badge ${key}`, mark);
     badge.title = title;
     badges.appendChild(badge);
@@ -106,7 +106,7 @@ function accountBar(uid: string, roster: Roster | null, onChange: () => void): H
   const switcher = renderUidSwitcher('hsr', onChange);
   if (switcher) bar.appendChild(switcher);
   const count = roster?.characters.length;
-  const held = count === undefined ? 'no roster imported' : `${count} character${count === 1 ? '' : 's'}`;
+  const held = count === undefined ? 'no roster imported' : characterCount(count);
   const clear = button('Clear', 'uid-action uid-action-danger', () => openClearDialog(uid, onChange));
   clear.disabled = !roster;
   bar.append(

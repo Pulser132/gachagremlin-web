@@ -51,7 +51,7 @@ const ERRORS = {
   otherGame: 'That is data for another game. Copy your Honkai: Star Rail characters.',
 };
 
-export const UID_HINT = 'Enter your Star Rail UID: 9 digits, shown in-game.';
+export const UID_HINT = 'Enter your Star Rail UID: the 9 or 10 digit number shown in-game.';
 
 export function isUid(value: string): boolean {
   return /^\d{9,10}$/.test(value);
@@ -72,6 +72,7 @@ function isOtherGame(root: Fields, data: Fields, list: unknown): boolean {
   // Our own pull-history payload, or a Genshin record.
   if (typeof root.game === 'string' && root.game !== 'hsr') return true;
   if (Array.isArray(data.avatars)) return true;
+  if (Array.isArray(data.list) && data.list.some((c) => isObject(c) && 'weapon' in c)) return true;
   // A Zenless Zone Zero agent list.
   return Array.isArray(list) && list.some((c) => isObject(c) && 'avatar_profession' in c);
 }

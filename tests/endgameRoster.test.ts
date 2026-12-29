@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PERIOD_RECORDS } from '../src/data/endgame/periods.ts';
 import { loadRoster } from '../src/data/endgame/rosterStore.ts';
 import { getActiveUid, listAccounts, setNickname } from '../src/data/wishes/store.ts';
-import { createEndgameState, renderEndgameView, type EndgameState } from '../src/ui/endgameView.ts';
+import { createEndgameState, redrawKeepingFocus, renderEndgameView, type EndgameState } from '../src/ui/endgameView.ts';
 import { renderWishesView } from '../src/ui/wishesView.ts';
 import { rawCharacter, rawResponse } from './rosterFixtures.ts';
 
@@ -15,7 +15,9 @@ let state: EndgameState;
 /** Renders the tab, and again after each change, as the app does. */
 function mount(): void {
   const period = { number: 1, record: PERIOD_RECORDS[0], status: 'upcoming' as const };
-  document.body.replaceChildren(renderEndgameView(period, 'America', state, mount));
+  redrawKeepingFocus(document.body, () =>
+    document.body.replaceChildren(renderEndgameView(period, 'America', state, mount)),
+  );
 }
 
 const $ = <E extends Element = HTMLElement>(selector: string) => document.querySelector<E & HTMLElement>(selector)!;
@@ -79,6 +81,33 @@ describe('Endgame with no account', () => {
   });
 });
 
+describe('Endgame redraws', () => {
+  it('keeps the start panel on a Difficulty with no information', () => {
+    mount();
+    $<HTMLInputElement>('input[name="endgame-difficulty"][value="2"]').click();
+    expect($('.endgame-start').hidden).toBe(false);
+  });
+
+  it('keeps the keyboard on the control it was using', () => {
+    mount();
+    importRoster(UID);
+    button('Import').focus();
+    mount();
+    expect(document.activeElement).toBe(button('Import'));
+    $('select[aria-label="Element"]').focus();
+    mount();
+    expect(document.activeElement).toBe($('select[aria-label="Element"]'));
+  });
+
+  it('moves the keyboard to the account when its control is gone', () => {
+    mount();
+    type($<HTMLInputElement>('.endgame-start input'), UID);
+    button('Use this UID').focus();
+    button('Use this UID').click();
+    expect(document.activeElement).toBe($('.endgame-account .uid-select'));
+  });
+});
+
 describe('Roster import', () => {
   it('confirms a summary before changing anything', () => {
     mount();
@@ -116,6 +145,20 @@ describe('Roster import', () => {
     expect($('.roster-dialog [role="alert"]').textContent).toMatch(/incomplete/i);
     expect(button('Confirm', dialog())).toBeUndefined();
     expect(loadRoster(UID)?.characters).toHaveLength(2);
+  });
+
+  it('says so when the browser cannot store the Roster', () => {
+    mount();
+    button('Import a roster').click();
+    type($<HTMLInputElement>('.roster-dialog input'), UID);
+    type($<HTMLTextAreaElement>('.roster-dialog textarea'), PASTE);
+    button('Import', dialog()).click();
+    const setItem = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('full');
+    });
+    button('Confirm', dialog()).click();
+    setItem.mockRestore();
+    expect($('.roster-dialog [role="alert"]').textContent).toMatch(/couldn't be saved/);
   });
 
   it('preselects the UID being viewed, and has no file upload', () => {
@@ -223,7 +266,7 @@ describe('Roster pane', () => {
     mount();
     importRoster(UID);
     button('Remove').click();
-    expect($('.uid-dialog-warning').textContent).toContain('its Roster');
+    expect($('.uid-dialog-warning').textContent).toContain('deletes the Roster for');
     $<HTMLInputElement>('.uid-dialog input[type="checkbox"]').click();
     button('Delete', $('.uid-dialog')).click();
     expect(loadRoster(UID)).toBeNull();

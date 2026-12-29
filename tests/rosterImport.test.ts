@@ -84,6 +84,8 @@ describe('parseRosterPaste', () => {
   it('refuses another game', () => {
     const genshin = { retcode: 0, data: { avatars: [{ id: 10000002, element: 'Cryo', weapon: {} }] } };
     expect(error(JSON.stringify(genshin))).toMatch(/another game/i);
+    const genshinList = { retcode: 0, data: { list: [{ id: 10000002, element: 'Cryo', weapon: {} }] } };
+    expect(error(JSON.stringify(genshinList))).toMatch(/another game/i);
     const zzz = { retcode: 0, data: { avatar_list: [{ id: 1011, avatar_profession: 1, rarity: 'A' }] } };
     expect(error(JSON.stringify(zzz))).toMatch(/another game/i);
     expect(error(JSON.stringify({ game: 'genshin', uid: '1', items: [] }))).toMatch(/another game/i);

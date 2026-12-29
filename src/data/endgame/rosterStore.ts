@@ -22,13 +22,15 @@ export function loadRoster(uid: string): Roster | null {
   }
 }
 
-/** Replaces the UID's Roster, giving it an account and making it the one shown. */
-export function saveRoster(uid: string, characters: RosterCharacter[], now: () => number = Date.now): void {
+/** Replaces the UID's Roster, giving it an account and making it the one shown.
+ * False if the browser couldn't store it. */
+export function saveRoster(uid: string, characters: RosterCharacter[], now: () => number = Date.now): boolean {
   ensureAccount('hsr', uid);
   try {
     localStorage.setItem(rosterKey(uid), JSON.stringify({ importedAt: now(), characters } satisfies Roster));
+    return true;
   } catch {
-    // storage full or unavailable — see the same case in ../wishes/store.ts
+    return false;
   }
 }
 

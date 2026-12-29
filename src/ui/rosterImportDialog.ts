@@ -7,7 +7,7 @@ import { scheduleSync } from '../data/cloud/sync.ts';
 import { isUid, parseRosterPaste, UID_HINT, type RosterCharacter } from '../data/endgame/rosterImport.ts';
 import { saveRoster } from '../data/endgame/rosterStore.ts';
 import { getActiveUid } from '../data/wishes/store.ts';
-import { button, el, openDialog } from './dom.ts';
+import { button, characterCount, el, openDialog } from './dom.ts';
 
 const STEPS = [
   'On a computer, sign in at HoYoLAB (hoyolab.com) and open your Battle Records for Honkai: Star Rail.',
@@ -50,17 +50,20 @@ export function openRosterImportDialog(onImported: () => void): void {
         error.hidden = false;
         return;
       }
-      const count = result.characters.length;
       checked = { uid: id, characters: result.characters };
       error.hidden = true;
-      summary.textContent = `${count} character${count === 1 ? '' : 's'} for UID ${id}.`;
+      summary.textContent = `${characterCount(result.characters.length)} for UID ${id}.`;
       summary.hidden = false;
       confirm.textContent = 'Confirm';
     };
 
     const confirm = button('Import', 'import-confirm', () => {
       if (!checked) return check();
-      saveRoster(checked.uid, checked.characters);
+      if (!saveRoster(checked.uid, checked.characters)) {
+        error.textContent = "The Roster couldn't be saved: this browser's storage is full or blocked.";
+        error.hidden = false;
+        return;
+      }
       dialog.close();
       onImported();
       scheduleSync('merge');

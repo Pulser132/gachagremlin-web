@@ -10,6 +10,7 @@ import { loadRoster } from '../data/endgame/rosterStore.ts';
 import { GAME_BANNER_CONFIGS } from '../data/wishes/banners.ts';
 import { deleteAccount, getActiveUid, listAccounts, loadAccount, setActiveUid, setNickname } from '../data/wishes/store.ts';
 import type { GameKey } from '../types.ts';
+import { openDialog } from './dom.ts';
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -21,29 +22,12 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-/** Opens a native <dialog> built by `build`, mirroring importDialog.ts: append
- * to document.body (so the native top-layer works and per-game tokens on
- * <html> still apply), fall back to the open attribute for test DOMs, and
- * remove on close. */
-function openDialog(build: (dialog: HTMLDialogElement) => void): void {
-  const dialog = document.createElement('dialog');
-  dialog.className = 'uid-dialog';
-  build(dialog);
-  dialog.addEventListener('close', () => dialog.remove());
-  document.body.appendChild(dialog);
-  try {
-    dialog.showModal();
-  } catch {
-    dialog.setAttribute('open', '');
-  }
-}
-
 function accountLabel(uid: string, nickname?: string): string {
   return nickname ? `${nickname} · ${uid}` : uid;
 }
 
 function openRenameDialog(game: GameKey, uid: string, current: string | undefined, onChange: () => void): void {
-  openDialog((dialog) => {
+  openDialog('uid-dialog', (dialog) => {
     dialog.appendChild(el('h2', { text: 'Rename account' }));
     dialog.appendChild(el('p', { className: 'uid-dialog-sub', text: `UID ${uid}` }));
 
@@ -81,9 +65,12 @@ function openDeleteDialog(game: GameKey, uid: string, nickname: string | undefin
   const itemLabel = GAME_BANNER_CONFIGS[game].itemLabel.toLowerCase();
 
   const hasRoster = game === 'hsr' && loadRoster(uid) !== null;
-  const what = `all ${count} imported ${itemLabel}${hasRoster ? ' and its Roster' : ''}`;
+  // A roster-only account has no pulls to speak of.
+  const roster = hasRoster && !account?.updatedAt;
+  const what = roster ? 'the Roster' : `all ${count} imported ${itemLabel}${hasRoster ? ' and its Roster' : ''}`;
+  const confirmWhat = roster ? 'the Roster' : `all ${itemLabel}${hasRoster ? ' and the Roster' : ''}`;
 
-  openDialog((dialog) => {
+  openDialog('uid-dialog', (dialog) => {
     dialog.appendChild(el('h2', { text: 'Remove account' }));
     dialog.appendChild(
       el('p', {
@@ -94,7 +81,7 @@ function openDeleteDialog(game: GameKey, uid: string, nickname: string | undefin
     dialog.appendChild(
       el('p', {
         className: 'uid-dialog-sub',
-        text: 'Export a backup first if you might want this data back and haven’t synced it elsewhere.',
+        text: `Export a backup first if you might want this data back and haven’t synced it elsewhere.${hasRoster ? ' A backup doesn’t include the Roster yet: re-import it from HoYoLAB.' : ''}`,
       }),
     );
 
@@ -102,7 +89,7 @@ function openDeleteDialog(game: GameKey, uid: string, nickname: string | undefin
     const checkbox = document.createElement('input');
     checkbox.type = 'checkbox';
     confirmRow.appendChild(checkbox);
-    confirmRow.appendChild(document.createTextNode(` I understand this deletes all ${itemLabel}${hasRoster ? ' and the Roster' : ''} for UID ${uid}.`));
+    confirmRow.appendChild(document.createTextNode(` I understand this deletes ${confirmWhat} for UID ${uid}.`));
     dialog.appendChild(confirmRow);
 
     const actions = el('div', { className: 'uid-dialog-actions' });

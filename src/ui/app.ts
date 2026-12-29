@@ -32,7 +32,7 @@ import { applyTimelineHide, type LastHide } from './timelineHideUndo.ts';
 import { focusTimelineBar, renderTimelineView, scrollTimelineToNow, updateTimelineNow, type HideRequest, type HideStatus } from './timelineView.ts';
 import { renderCardSection } from './cardSection.ts';
 import { startCountdownTicker } from './countdown.ts';
-import { createEndgameState, renderEndgameView } from './endgameView.ts';
+import { createEndgameState, redrawKeepingFocus, renderEndgameView } from './endgameView.ts';
 import { renderEventCard, resolveRegionUnix } from './eventCard.ts';
 import { renderWishesView } from './wishesView.ts';
 
@@ -348,12 +348,11 @@ export function mountApp(root: HTMLElement): void {
       // Built from the repo's own period records: nothing to fetch or refresh.
       refreshBtn.hidden = true;
       lastUpdated.hidden = true;
-      const switching = document.activeElement?.matches('.endgame .uid-select');
-      main.innerHTML = '';
       const period = selectPeriod(PERIOD_RECORDS, region, Date.now());
-      main.appendChild(renderEndgameView(period, region, endgameState, () => void render()));
-      // Redrawing after an account switch must not drop the keyboard's place.
-      if (switching) main.querySelector<HTMLElement>('.endgame-account .uid-select')?.focus();
+      redrawKeepingFocus(main, () => {
+        main.innerHTML = '';
+        main.appendChild(renderEndgameView(period, region, endgameState, () => void render()));
+      });
       main.setAttribute('aria-busy', 'false');
       return;
     }
