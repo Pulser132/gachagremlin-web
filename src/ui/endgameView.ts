@@ -1,0 +1,160 @@
+/** The Star Rail Endgame tab: its header and Isee's Odyssey's stage rows. */
+import { ASSUMED_RULES, DEFAULT_STAGES, serverUnix, type ShownPeriod, type Stage } from '../data/endgame/periods.ts';
+import type { Region } from '../types.ts';
+import { formatAbsolute } from './format.ts';
+
+const PREVIEW = 'Preview, may change';
+const DIFFICULTIES = [1, 2, 3, 4];
+/** The only Difficulty with anything announced about it. */
+const PLANNED_DIFFICULTY = 4;
+
+/** What the player has picked on the tab, kept across redraws. */
+export interface EndgameState {
+  difficulty: number;
+  /** Chosen side per choice stage, e.g. { "7": "7B" }. */
+  sides: Record<string, string>;
+}
+
+export function createEndgameState(): EndgameState {
+  return { difficulty: PLANNED_DIFFICULTY, sides: {} };
+}
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text) node.textContent = text;
+  return node;
+}
+
+function radio(name: string, value: string, label: string, checked: boolean, onPick: () => void): HTMLElement {
+  const wrap = el('label', 'endgame-option');
+  const input = el('input');
+  input.type = 'radio';
+  input.name = name;
+  input.value = value;
+  input.checked = checked;
+  input.addEventListener('change', onPick);
+  wrap.append(input, el('span', '', label));
+  return wrap;
+}
+
+function group(className: string, legend: string): HTMLFieldSetElement {
+  const set = el('fieldset', className);
+  set.appendChild(el('legend', '', legend));
+  return set;
+}
+
+function datesLine({ record }: ShownPeriod, region: Region): string {
+  const date = (walltime?: string) => (walltime ? formatAbsolute(serverUnix(walltime, region)) : 'Not announced');
+  const line = `Starts: ${date(record?.start)} · Ends: ${date(record?.end)}`;
+  const preview = (record?.start || record?.end) && !record.confirmed?.dates;
+  return preview ? `${line} · ${PREVIEW}` : line;
+}
+
+function bansLine({ record }: ShownPeriod): string {
+  if (!record) return "Details not announced. Bans aren't being checked.";
+  const { bannedPaths, bannedElements } = record;
+  if (!bannedPaths && !bannedElements) return 'Banned: Not announced';
+  const line = `Banned: ${[...(bannedPaths ?? []), ...(bannedElements ?? [])].join(', ') || 'none'}`;
+  return record.confirmed?.bans ? line : `${line} · ${PREVIEW}`;
+}
+
+function assumedNote(): HTMLElement {
+  const details = el('details', 'endgame-assumed');
+  details.appendChild(el('summary', '', 'Some rules are assumed until the mode is live'));
+  const list = el('ul');
+  for (const rule of ASSUMED_RULES) list.appendChild(el('li', '', rule));
+  details.appendChild(list);
+  return details;
+}
+
+/** One row per stage number; a choice stage's sides share a row. */
+function stageRow(number: string, sides: Stage[], state: EndgameState): HTMLElement {
+  const row = el('li', 'endgame-stage');
+  const name = el('h3', 'endgame-stage-name');
+  const info = el('div', 'endgame-stage-info');
+  const show = (stage: Stage) => {
+    name.textContent = `Stage ${stage.id}`;
+    info.replaceChildren(
+      el('span', 'endgame-kind', stage.kind === 'normal' ? 'Normal' : 'Elite or boss'),
+      el('span', 'endgame-weaknesses', `Weaknesses: ${stage.weaknesses?.join(', ') ?? 'not announced'}`),
+    );
+    if (stage.kind === 'elite' || stage.boss) {
+      info.appendChild(el('span', 'endgame-boss', `Boss: ${stage.boss ?? 'not announced'}`));
+    }
+  };
+
+  const chosen = sides.find((s) => s.id === state.sides[number]) ?? sides[0];
+  show(chosen);
+  row.append(name, info);
+
+  if (sides.length > 1) {
+    const choice = group('endgame-sides', `Stage ${number} side`);
+    for (const side of sides) {
+      choice.appendChild(
+        radio(`endgame-side-${number}`, side.id, side.id, side === chosen, () => {
+          state.sides[number] = side.id;
+          show(side);
+        }),
+      );
+    }
+    row.appendChild(choice);
+  }
+  return row;
+}
+
+function stagesSection({ record }: ShownPeriod, state: EndgameState): HTMLElement {
+  const section = el('section', 'endgame-stages');
+  section.appendChild(el('h2', '', 'Stages'));
+  if (!record?.stages || !record.confirmed?.stages) section.appendChild(el('p', 'endgame-stages-label', PREVIEW));
+
+  const byNumber = new Map<string, Stage[]>();
+  for (const stage of record?.stages ?? DEFAULT_STAGES) {
+    const number = String(parseInt(stage.id, 10));
+    byNumber.set(number, [...(byNumber.get(number) ?? []), stage]);
+  }
+  const list = el('ol', 'endgame-stage-list');
+  for (const [number, sides] of byNumber) list.appendChild(stageRow(number, sides, state));
+  section.appendChild(list);
+  return section;
+}
+
+export function renderEndgameView(period: ShownPeriod, region: Region, state: EndgameState): HTMLElement {
+  const view = el('div', 'endgame');
+
+  const modes = el('nav', 'endgame-modes');
+  modes.setAttribute('aria-label', 'Endgame mode');
+  const mode = el('button', 'view-tab', "Isee's Odyssey");
+  mode.type = 'button';
+  mode.setAttribute('aria-pressed', 'true');
+  modes.appendChild(mode);
+
+  const placeholder = el('p', 'endgame-placeholder empty');
+  const stages = stagesSection(period, state);
+  const showDifficulty = () => {
+    const planned = state.difficulty === PLANNED_DIFFICULTY;
+    stages.hidden = !planned;
+    placeholder.hidden = planned;
+    placeholder.textContent = planned ? '' : `No information is available yet for Difficulty ${state.difficulty}.`;
+  };
+  const difficulty = group('endgame-difficulty', 'Difficulty');
+  for (const n of DIFFICULTIES) {
+    difficulty.appendChild(
+      radio('endgame-difficulty', String(n), String(n), n === state.difficulty, () => {
+        state.difficulty = n;
+        showDifficulty();
+      }),
+    );
+  }
+  showDifficulty();
+
+  const summary = el('div', 'endgame-summary');
+  summary.append(
+    el('strong', 'endgame-period', `Period ${period.number} · ${period.status === 'running' ? 'Current' : 'Upcoming'}`),
+    el('span', 'endgame-bans', bansLine(period)),
+    el('span', 'endgame-dates', datesLine(period, region)),
+  );
+
+  view.append(modes, difficulty, summary, assumedNote(), placeholder, stages);
+  return view;
+}

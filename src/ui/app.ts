@@ -18,6 +18,7 @@ import { createReminderApi, isReminderApiConfigured, REMINDER_API_BASE_URL } fro
 import { createReminderSync } from '../data/reminderSync.ts';
 import { createDeliverableHint } from '../data/deliverableHint.ts';
 import { DISCORD_INVITE_URL, renderDeliverableHint } from './deliverableHint.ts';
+import { PERIOD_RECORDS, selectPeriod } from '../data/endgame/periods.ts';
 import { eventKey, listReminders } from '../data/reminders.ts';
 import { GAME_CONFIGS, GAME_KEYS, hasBannerIndexPage } from '../data/wiki/games.ts';
 import { WikiSource } from '../data/wiki/wikiSource.ts';
@@ -31,6 +32,7 @@ import { applyTimelineHide, type LastHide } from './timelineHideUndo.ts';
 import { focusTimelineBar, renderTimelineView, scrollTimelineToNow, updateTimelineNow, type HideRequest, type HideStatus } from './timelineView.ts';
 import { renderCardSection } from './cardSection.ts';
 import { startCountdownTicker } from './countdown.ts';
+import { createEndgameState, renderEndgameView } from './endgameView.ts';
 import { renderEventCard, resolveRegionUnix } from './eventCard.ts';
 import { renderWishesView } from './wishesView.ts';
 
@@ -51,13 +53,14 @@ const EVENT_SORT_OPTIONS: { value: EventSortOrder; label: string }[] = [
 ];
 const REGIONS: Region[] = ['America', 'Europe', 'Asia', 'SAR'];
 
-type ViewMode = 'events' | 'wishes' | 'banners' | 'timeline' | 'codes';
+type ViewMode = 'events' | 'wishes' | 'banners' | 'timeline' | 'codes' | 'endgame';
 const VIEWS: { key: ViewMode; label: string }[] = [
   { key: 'events', label: 'Events' },
   { key: 'wishes', label: 'Wishes' },
   { key: 'banners', label: 'Banners' },
   { key: 'timeline', label: 'Timeline' },
   { key: 'codes', label: 'Codes' },
+  { key: 'endgame', label: 'Endgame' },
 ];
 
 const wikiSource = new WikiSource();
@@ -102,6 +105,7 @@ export function mountApp(root: HTMLElement): void {
   const storedSort = loadPref(EVENT_SORT_PREF_KEY);
   let sortOrder: EventSortOrder = isEventSortOrder(storedSort) ? storedSort : DEFAULT_EVENT_SORT;
   let showEnded = false;
+  const endgameState = createEndgameState();
 
   root.innerHTML = '';
 
@@ -305,6 +309,11 @@ export function mountApp(root: HTMLElement): void {
 
   async function render(forceRefresh = false): Promise<void> {
     const myGen = ++renderGen;
+    // Endgame is Star Rail only; don't strand another game on it.
+    if (view === 'endgame' && game !== 'hsr') {
+      view = 'events';
+      savePref(VIEW_PREF_KEY, view);
+    }
     if (view !== 'timeline' || lastHide?.game !== game) lastHide = null;
     if (view !== 'timeline') timelineRestore = null; // a render that never reached the Timeline must not leak its restore into a later one
     // Set on <html>, not #app: the per-game accent/geometry tokens it drives
@@ -318,6 +327,7 @@ export function mountApp(root: HTMLElement): void {
       opt.hidden = opt.value === 'SAR' && game !== 'genshin';
     });
     regionSelect.value = region;
+    viewButtons[VIEWS.findIndex((v) => v.key === 'endgame')].hidden = game !== 'hsr';
 
     const wishesMode = view === 'wishes';
     const bannersMode = view === 'banners';
@@ -330,6 +340,16 @@ export function mountApp(root: HTMLElement): void {
     if (wishesMode) {
       main.innerHTML = '';
       main.appendChild(renderWishesView(game, () => render()));
+      main.setAttribute('aria-busy', 'false');
+      return;
+    }
+
+    if (view === 'endgame') {
+      // Built from the repo's own period records: nothing to fetch or refresh.
+      refreshBtn.hidden = true;
+      lastUpdated.hidden = true;
+      main.innerHTML = '';
+      main.appendChild(renderEndgameView(selectPeriod(PERIOD_RECORDS, region, Date.now()), region, endgameState));
       main.setAttribute('aria-busy', 'false');
       return;
     }

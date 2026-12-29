@@ -28,6 +28,13 @@ page is open** — for pings that reach you when the site is closed, the
 data. Subscriptions live in `localStorage` (and travel in backups, below), keyed by a stable event
 identity the bot can share.
 
+## Endgame tab
+
+Star Rail only. It shows the current or upcoming Isee's Odyssey Challenge period for
+your server region: bans, dates and the 12 stages. Periods are hand-added records in
+`src/data/endgame/periods.ts`; leave out anything not yet announced, and mark a
+section `confirmed` to drop its "Preview, may change" label.
+
 ## Wish tracker
 
 The **Wishes** tab (next to Events) tracks pity, 50/50 status, and full pull history for

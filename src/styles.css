@@ -1951,3 +1951,107 @@ select {
 .codes-dm-note { margin: .25rem 0 0; font-size: .85rem; color: var(--text-muted); }
 .codes-dm-note.error { color: var(--danger-text); }
 .deliverable-hint a { color: inherit; }
+
+/* Endgame tab */
+.endgame {
+  display: grid;
+  gap: 0.75rem;
+}
+
+/* The display rules here would otherwise override the hidden attribute. */
+.endgame [hidden] {
+  display: none;
+}
+
+.endgame-difficulty,
+.endgame-sides {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.endgame-difficulty legend,
+.endgame-sides legend {
+  float: left;
+  margin-right: 0.75rem;
+  color: var(--text-muted);
+}
+
+.endgame-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  cursor: pointer;
+}
+
+.endgame-option input {
+  accent-color: var(--accent);
+}
+
+.endgame-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  padding: 0.75rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+}
+
+.endgame-period {
+  font-family: var(--font-display);
+}
+
+.endgame-assumed summary {
+  cursor: pointer;
+}
+
+.endgame-stages h2 {
+  margin-bottom: 0;
+}
+
+.endgame-stages-label {
+  margin-top: 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.endgame-stage-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.endgame-stage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1.25rem;
+  padding: 0.6rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+}
+
+.endgame-stage-name {
+  margin: 0;
+  min-width: 6rem;
+  font-family: var(--font-display);
+  font-size: 1rem;
+}
+
+.endgame-stage-info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.endgame-sides {
+  margin-left: auto;
+}
