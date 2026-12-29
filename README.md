@@ -38,7 +38,11 @@ own `stages` list; period one's borrowed layout is always a Preview).
 
 Each account keeps one Plan per period: a Challenge team of 24 and who plays each
 stage, set by buttons or by dragging and saved as you go. Broken rules show as
-Conflicts and nothing is blocked. Plans stay in this browser and aren't in backups yet.
+Conflicts and nothing is blocked; one that rests on a rule the official post doesn't
+settle says "(assumed rule)". Picking up a team character offers which copy to use
+(yours, the trial one or borrowed), the Path of Trailblazer and March 7th, marking them
+as owned by hand, and removal with Undo. Hand marks are kept apart from the import and
+survive a new one. Plans and Hand marks stay in this browser and aren't in backups yet.
 
 ## Wish tracker
 

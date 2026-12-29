@@ -3,7 +3,7 @@
  * against. Every change returns a new Plan and nothing is ever refused: a
  * broken rule shows as a Conflict. Terms are as in CONTEXT.md.
  */
-import { DEFAULT_STAGES, type PeriodRecord, type Stage } from './periods.ts';
+import { DEFAULT_STAGES, type Path, type PeriodRecord, type Stage } from './periods.ts';
 import type { RosterEntry } from './roster.ts';
 
 export const TEAM_SIZE = 24;
@@ -22,6 +22,8 @@ export interface Plan {
   /** Character keys (`RosterEntry.key`), in the order picked. */
   team: string[];
   copies: Partial<Record<string, Copy>>;
+  /** The Path of each team character who has several. */
+  paths: Partial<Record<string, Path>>;
   /** By stage id. A stage nobody has been placed on may be missing. */
   stages: Record<string, Slots>;
   /** Chosen side per choice stage, e.g. { "7": "7B" }. */
@@ -29,7 +31,7 @@ export interface Plan {
 }
 
 export function emptyPlan(period: number): Plan {
-  return { period, editedAt: 0, team: [], copies: {}, stages: {}, sides: {} };
+  return { period, editedAt: 0, team: [], copies: {}, paths: {}, stages: {}, sides: {} };
 }
 
 /** A layout's stages by number, so that a choice stage's sides stay together. */
@@ -66,7 +68,37 @@ export function removeFromTeam(plan: Plan, key: string): Plan {
   );
   const copies = { ...plan.copies };
   delete copies[key];
-  return { ...plan, team: plan.team.filter((k) => k !== key), copies, stages };
+  const paths = { ...plan.paths };
+  delete paths[key];
+  return { ...plan, team: plan.team.filter((k) => k !== key), copies, paths, stages };
+}
+
+/** The layout's stages that have this character on them, played or not. */
+export function stagesWith(plan: Plan, key: string, layout: readonly Stage[] = DEFAULT_STAGES): string[] {
+  return layout.map((stage) => stage.id).filter((id) => slotsOf(plan, id).includes(key));
+}
+
+/** `copy` null goes back to the default for the character. */
+export function setCopy(plan: Plan, key: string, copy: Copy | null): Plan {
+  if ((plan.copies[key] ?? null) === copy) return plan;
+  const copies = { ...plan.copies };
+  if (copy) copies[key] = copy;
+  else delete copies[key];
+  return { ...plan, copies };
+}
+
+export function choosePath(plan: Plan, key: string, path: Path): Plan {
+  return plan.paths[key] === path ? plan : { ...plan, paths: { ...plan.paths, [key]: path } };
+}
+
+/** Fixes the Path of anyone who has just joined the team, so that a later
+ * import doesn't change it. `entries` are the ones built from this Plan. */
+export function withPaths(plan: Plan, entries: readonly RosterEntry[]): Plan {
+  let next = plan;
+  for (const { key, path, paths } of entries) {
+    if (paths.length > 1 && path && plan.team.includes(key) && !plan.paths[key]) next = choosePath(next, key, path);
+  }
+  return next;
 }
 
 function setSlot(plan: Plan, stageId: string, index: number, key: string | null): Plan {
@@ -127,6 +159,11 @@ function banReason(entry: RosterEntry, record: PeriodRecord | null): string {
   return `${byPath ? entry.path : entry.element} is banned`;
 }
 
+/** Marks a reason that rests on one of `ASSUMED_RULES`. */
+function assumed(why: string, restsOnOne: boolean): string {
+  return restsOnOne ? `${why} (assumed rule)` : why;
+}
+
 /** Why each team character breaks a rule; a character with no reason is left
  * out. A plan that is merely unfinished has none. */
 export function conflicts(
@@ -137,19 +174,27 @@ export function conflicts(
   const byKey = new Map(entries.map((e) => [e.key, e]));
   const played = playedStages(plan, record?.stages);
   const borrowed = plan.team.filter((key) => copyOf(plan, key, byKey.get(key)) === 'borrowed');
+  const own = plan.team.filter((key) => copyOf(plan, key, byKey.get(key)) === 'own');
   const found = new Map<string, string[]>();
 
   plan.team.forEach((key, at) => {
     const entry = byKey.get(key);
     const copy = copyOf(plan, key, entry);
     const why: string[] = [];
-    if (entry?.banned) why.push(banReason(entry, record));
+    const loan = copy !== 'own';
+    if (entry?.banned) {
+      why.push(assumed(banReason(entry, record), entry.paths.length > 1 || copy === 'borrowed'));
+    }
     if ((copy === 'own' && !entry?.owned) || (copy === 'trial' && !entry?.trial)) {
       why.push('Not owned, on trial or borrowed');
     }
-    if (at >= TEAM_SIZE) why.push(`Over the ${TEAM_SIZE}-character limit`);
+    if (at >= TEAM_SIZE) {
+      // Assumed if it is only loans taking places that put them over.
+      const ownBefore = own.filter((k) => plan.team.indexOf(k) < at).length;
+      why.push(assumed(`Over the ${TEAM_SIZE}-character limit`, loan || ownBefore < TEAM_SIZE));
+    }
     const used = uses(plan, key, record?.stages);
-    if (used > MAX_USES) why.push(`Used ${used} times (limit ${MAX_USES})`);
+    if (used > MAX_USES) why.push(assumed(`Used ${used} times (limit ${MAX_USES})`, loan));
     for (const id of played) {
       if (slotsOf(plan, id).filter((k) => k === key).length > 1) why.push(`Twice on stage ${id}`);
     }

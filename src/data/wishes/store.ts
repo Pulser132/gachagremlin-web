@@ -7,7 +7,7 @@
  * (see plan decision 9); switching accounts is a stretch goal.
  */
 import { deletePlans } from '../endgame/planStore.ts';
-import { clearRoster } from '../endgame/rosterStore.ts';
+import { deleteRoster } from '../endgame/rosterStore.ts';
 import { dedupeCrossSource } from './dedupe.ts';
 import type { GameKey, WishAccount, WishItem, WishPayload } from '../../types.ts';
 
@@ -168,7 +168,7 @@ export function deleteAccount(game: GameKey, uid: string): void {
     // storage unavailable — nothing persisted to remove
   }
   if (game === 'hsr') {
-    clearRoster(uid);
+    deleteRoster(uid);
     deletePlans(uid);
   }
   if (readActiveUid(game) !== uid) return;

@@ -3,15 +3,19 @@ import type { Stage } from '../data/endgame/periods.ts';
 import {
   addToTeam,
   chooseSide,
+  choosePath,
   chosenSide,
   clearSlot,
+  copyOf,
   moveSlot,
   place,
   removeFromTeam,
+  setCopy,
   slotsOf,
   stagesByNumber,
   TEAM_SIZE,
   uses,
+  type Copy,
   type Plan,
 } from '../data/endgame/plan.ts';
 import type { RosterEntry } from '../data/endgame/roster.ts';
@@ -29,25 +33,70 @@ export interface PlanView {
   held: string | null;
   hold: (key: string | null) => void;
   change: (next: Plan) => void;
+  /** Makes or takes back a Hand mark. */
+  mark: (key: string, owned: boolean) => void;
 }
 
-export function teamPane({ plan, layout, entry, conflicts, held, hold, change }: PlanView): HTMLElement {
+function toggle(label: string, pressed: boolean, onPress: () => void): HTMLButtonElement {
+  const node = button(label, 'endgame-show', onPress);
+  node.setAttribute('aria-pressed', String(pressed));
+  return node;
+}
+
+function group(className: string, label: string, buttons: HTMLElement[]): HTMLElement {
+  const node = el('div', className);
+  node.setAttribute('role', 'group');
+  node.setAttribute('aria-label', label);
+  node.append(...buttons);
+  return node;
+}
+
+/** What can be done with the picked-up character. */
+function holdingPanel(view: PlanView, held: string): HTMLElement {
+  const { plan, entry, hold, change, mark } = view;
+  const { name, owned, imported, trial, path, paths } = entry(held);
+  const panel = el('div', 'endgame-holding');
+  panel.appendChild(el('span', 'endgame-placing', `Placing ${name}: choose a stage slot.`));
+
+  const copy = copyOf(plan, held, entry(held));
+  const use = (next: Copy | null) => () => change(setCopy(plan, held, next));
+  const copies: HTMLElement[] = [];
+  if (owned || plan.copies[held] === 'own') copies.push(toggle('Your copy', copy === 'own', use('own')));
+  if (trial || copy === 'trial') copies.push(toggle('Trial copy', copy === 'trial', use('trial')));
+  const borrowed = copy === 'borrowed';
+  copies.push(toggle('Borrow from a friend', borrowed, use(borrowed ? null : 'borrowed')));
+  panel.appendChild(group('endgame-copies', `Copy of ${name}`, copies));
+
+  if (paths.length > 1) {
+    const choices = paths.map((p) => toggle(p, p === path, () => change(choosePath(plan, held, p))));
+    panel.appendChild(group('endgame-paths', `Path of ${name}`, choices));
+  }
+
+  // A character the site doesn't know has nothing to mark.
+  if (!imported && paths.length) {
+    const marking = button(owned ? 'Remove Hand mark' : 'Mark as owned', 'uid-action', () => mark(held, !owned));
+    marking.dataset.focus = 'mark';
+    panel.appendChild(marking);
+  }
+
+  const remove = button('Remove from Challenge team', 'uid-action uid-action-danger endgame-remove', () =>
+    change(removeFromTeam(plan, held)),
+  );
+  const cancel = button('Cancel', 'uid-action', () => hold(null));
+  // Both controls go away with the panel; say where the keyboard goes next.
+  remove.dataset.focusNext = `roster:${held}`;
+  cancel.dataset.focusNext = `team:${held}`;
+  panel.append(remove, cancel);
+  return panel;
+}
+
+export function teamPane(view: PlanView): HTMLElement {
+  const { plan, layout, entry, conflicts, held, hold, change } = view;
   const pane = el('section', 'endgame-pane endgame-team');
   pane.append(el('h2', '', 'Challenge team'), el('p', 'endgame-hint', 'Pick a character, then a stage slot. Or drag.'));
   dropTarget(pane, ({ key }) => change(addToTeam(plan, key)));
 
-  if (held) {
-    const panel = el('div', 'endgame-holding');
-    const remove = button('Remove from Challenge team', 'uid-action uid-action-danger endgame-remove', () =>
-      change(removeFromTeam(plan, held)),
-    );
-    const cancel = button('Cancel', 'uid-action', () => hold(null));
-    // Both controls go away with the panel; say where the keyboard goes next.
-    remove.dataset.focusNext = `roster:${held}`;
-    cancel.dataset.focusNext = `team:${held}`;
-    panel.append(el('span', '', `Placing ${entry(held).name}: choose a stage slot.`), remove, cancel);
-    pane.appendChild(panel);
-  }
+  if (held) pane.appendChild(holdingPanel(view, held));
 
   const grid = el('ul', 'endgame-grid');
   for (const key of plan.team) {
@@ -56,6 +105,7 @@ export function teamPane({ plan, layout, entry, conflicts, held, hold, change }:
       pressed: held === key,
       focus: `team:${key}`,
       uses: uses(plan, key, layout),
+      copy: copyOf(plan, key, entry(key)),
       conflicts: conflicts.get(key),
       showReasons: true,
     });
@@ -85,7 +135,13 @@ function slotButton(view: PlanView, stage: string, index: number): HTMLElement {
   };
   let node: HTMLElement;
   if (key) {
-    node = characterTile(entry(key), { onPress: press, focus, prefix: name, conflicts: conflicts.get(key) });
+    node = characterTile(entry(key), {
+      onPress: press,
+      focus,
+      prefix: name,
+      copy: copyOf(plan, key, entry(key)),
+      conflicts: conflicts.get(key),
+    });
     draggable(node, { key, from: { stage, index } });
   } else {
     node = button('+', 'endgame-slot', press);

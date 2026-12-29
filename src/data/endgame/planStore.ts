@@ -31,6 +31,7 @@ export function loadPlan(uid: string, period: number): Plan {
     editedAt: stored.editedAt ?? 0,
     team: stored.team.filter(isKey),
     copies: stored.copies ?? {},
+    paths: stored.paths ?? {},
     stages: Object.fromEntries(stages),
     sides: stored.sides ?? {},
   };

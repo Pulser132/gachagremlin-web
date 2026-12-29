@@ -2166,6 +2166,33 @@ select {
   border-radius: var(--card-radius);
 }
 
+.endgame-placing {
+  flex-basis: 100%;
+}
+
+.endgame-copies,
+.endgame-paths,
+.endgame-undo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.endgame-undo {
+  font-size: 0.85rem;
+}
+
+.endgame-holding [aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.endgame-copy {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
 .endgame-roster h2,
 .endgame-start h2 {
   font-family: var(--font-display);

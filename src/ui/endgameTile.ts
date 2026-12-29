@@ -1,5 +1,5 @@
 /** The character tile the Endgame panes share, and dragging characters about. */
-import { MAX_USES, type SlotRef } from '../data/endgame/plan.ts';
+import { MAX_USES, type Copy, type SlotRef } from '../data/endgame/plan.ts';
 import type { RosterEntry } from '../data/endgame/roster.ts';
 import { portraitUrl } from '../data/wishes/portraits/resolve.ts';
 import { el } from './dom.ts';
@@ -9,6 +9,8 @@ const ROLES = [
   { key: 'fortune', mark: '★', title: 'Fortune Sailmate', label: 'Fortune Sailmate' },
   { key: 'fairwind', mark: '≋', title: 'Fairwind Sailmate', label: 'Fairwind Sailmate' },
 ] as const;
+
+const LOANS: Partial<Record<Copy, string>> = { trial: 'Trial copy', borrowed: 'Borrowed' };
 
 function initials(name: string): string {
   return name.split(/[\s•()]+/).filter(Boolean).map((word) => word[0]).slice(0, 2).join('');
@@ -46,6 +48,8 @@ export interface TileOptions {
   focus?: string;
   /** Times used on the played stages; shown as pips. */
   uses?: number;
+  /** The copy the Plan uses, for a team character; a loan is labelled. */
+  copy?: Copy;
   conflicts?: string[];
   /** Spells the reasons out on the tile, not just in its label. */
   showReasons?: boolean;
@@ -54,7 +58,8 @@ export interface TileOptions {
 }
 
 export function characterTile(entry: RosterEntry, options: TileOptions = {}): HTMLElement {
-  const { onPress, pressed, focus, uses, conflicts = [], showReasons, prefix } = options;
+  const { onPress, pressed, focus, uses, copy, conflicts = [], showReasons, prefix } = options;
+  const loan = copy && LOANS[copy];
   const node = el(onPress ? 'button' : 'div', `endgame-tile rarity-${entry.rarity}`);
   node.classList.toggle('faded', !entry.owned);
   node.classList.toggle('banned', entry.banned);
@@ -67,6 +72,7 @@ export function characterTile(entry: RosterEntry, options: TileOptions = {}): HT
     entry.banned && 'banned',
     entry.owned ? 'owned' : 'not owned',
     ...roles.map((role) => role.label),
+    loan?.toLowerCase(),
     uses !== undefined && `used ${uses} of ${MAX_USES}`,
     ...conflicts.map((why) => `Conflict: ${why}`),
   ].filter(Boolean).join(', ');
@@ -90,6 +96,7 @@ export function characterTile(entry: RosterEntry, options: TileOptions = {}): HT
   }
   node.append(face(entry), badges, el('span', 'endgame-name', entry.name));
   if (entry.banned) node.appendChild(el('span', 'endgame-ban', 'Banned'));
+  if (loan) node.appendChild(el('span', 'endgame-copy', loan));
   if (uses !== undefined) {
     const over = uses > MAX_USES;
     const pips = over ? `${uses}/${MAX_USES}` : '●'.repeat(uses) + '○'.repeat(MAX_USES - uses);

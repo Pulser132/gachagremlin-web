@@ -6,16 +6,19 @@ import {
   addToTeam,
   conflicts,
   filledSlots,
+  copyOf,
   removeFromTeam,
+  stagesWith,
   TEAM_SIZE,
   totalSlots,
   uses,
+  withPaths,
   type Plan,
 } from '../data/endgame/plan.ts';
 import { loadPlan, savePlan } from '../data/endgame/planStore.ts';
 import { rosterEntries, type RosterEntry, type RosterFilters } from '../data/endgame/roster.ts';
 import { isUid, UID_HINT } from '../data/endgame/rosterImport.ts';
-import { loadRoster } from '../data/endgame/rosterStore.ts';
+import { loadMarks, loadRoster, setMark } from '../data/endgame/rosterStore.ts';
 import { ensureAccount, getActiveAccount } from '../data/wishes/store.ts';
 import type { Region } from '../types.ts';
 import { button, el, fieldset, radio } from './dom.ts';
@@ -39,10 +42,17 @@ export interface EndgameState {
   pane: 'roster' | 'team' | 'stages';
   /** Plans the browser refused to store, by `uid:period`. */
   unsaved: Map<string, Plan>;
+  /** The last removal from a Challenge team, until that Plan changes again. */
+  undo: { slot: string; key: string; before: Plan; message: string } | null;
+  /** The browser refused to store the last Hand mark. */
+  markFailed: boolean;
 }
 
 export function createEndgameState(): EndgameState {
-  return { difficulty: PLANNED_DIFFICULTY, filters: createRosterFilters(), held: null, pane: 'roster', unsaved: new Map() };
+  return {
+    difficulty: PLANNED_DIFFICULTY, filters: createRosterFilters(), held: null, pane: 'roster',
+    unsaved: new Map(), undo: null, markFailed: false,
+  };
 }
 
 /** Marks an announced value as a Preview until its section is confirmed. */
@@ -151,9 +161,24 @@ export function redrawKeepingFocus(container: HTMLElement, draw: () => void): vo
 /** The entry for a team character that neither the list nor the Roster has any more. */
 function unknownEntry(key: string): RosterEntry {
   return {
-    key, name: 'Unknown character', path: null, element: null, rarity: 4, portrait: null,
-    owned: false, banned: false, trial: false, fortune: false, fairwind: false,
+    key, name: 'Unknown character', path: null, paths: [], element: null, rarity: 4, portrait: null,
+    owned: false, imported: false, banned: false, trial: false, fortune: false, fairwind: false,
   };
+}
+
+function removalMessage(name: string, stages: string[]): string {
+  const from = stages.length ? ` and stage${stages.length === 1 ? '' : 's'} ${stages.join(', ')}` : '';
+  return `Removed ${name} from the Challenge team${from}.`;
+}
+
+function undoBar(message: string, key: string, onUndo: () => void): HTMLElement {
+  const bar = el('div', 'endgame-undo');
+  const text = el('span', '', message);
+  text.setAttribute('role', 'status');
+  const undo = button('Undo', 'uid-action', onUndo);
+  undo.dataset.focusNext = `team:${key}`;
+  bar.append(text, undo);
+  return bar;
 }
 
 function countsLine(plan: Plan, layout: Stage[] | undefined, conflicts: Map<string, string[]>): string {
@@ -208,25 +233,42 @@ export function renderEndgameView(
   const uid = getActiveAccount('hsr')?.uid ?? null;
   const roster = uid ? loadRoster(uid) : null;
   const { record } = period;
-  const entries = rosterEntries(roster?.characters ?? null, record);
-  const byKey = new Map(entries.map((e) => [e.key, e]));
 
   // A Plan the browser refused to store stays on screen until it is stored.
   const slot = `${uid}:${period.number}`;
   const unsaved = state.unsaved.get(slot);
   const plan = uid ? (unsaved ?? loadPlan(uid, period.number)) : null;
+  const entries = rosterEntries(roster?.characters ?? null, record, uid ? loadMarks(uid) : {}, plan?.paths);
+  const byKey = new Map(entries.map((e) => [e.key, e]));
+  const entry = (key: string) => byKey.get(key) ?? unknownEntry(key);
   // A pick-up belongs to the account it was made on.
   if (state.held && (state.held.uid !== uid || !plan?.team.includes(state.held.key))) state.held = null;
   const held = state.held?.key ?? null;
   const change = (next: Plan) => {
     if (next === plan && !unsaved) return;
+    if (next !== plan) {
+      const removed = plan!.team.find((key) => !next.team.includes(key));
+      state.undo = removed
+        ? {
+            slot,
+            key: removed,
+            before: plan!,
+            message: removalMessage(entry(removed).name, stagesWith(plan!, removed, record?.stages)),
+          }
+        : null;
+    }
     if (state.held && !next.team.includes(state.held.key)) state.held = null;
-    if (savePlan(uid!, next)) state.unsaved.delete(slot);
-    else state.unsaved.set(slot, next);
+    const fixed = withPaths(next, entries);
+    if (savePlan(uid!, fixed)) state.unsaved.delete(slot);
+    else state.unsaved.set(slot, fixed);
     onChange();
   };
   const hold = (key: string | null) => {
     state.held = key ? { uid: uid!, key } : null;
+    onChange();
+  };
+  const mark = (key: string, owned: boolean) => {
+    state.markFailed = !setMark(uid!, key, owned);
     onChange();
   };
   const planned = state.difficulty === PLANNED_DIFFICULTY;
@@ -236,7 +278,9 @@ export function renderEndgameView(
   // Nothing can be picked for a Difficulty there is no information about.
   const team: TeamPick | null = plan && planned ? {
     picked: (key) =>
-      plan.team.includes(key) ? { uses: uses(plan, key, record?.stages), conflicts: found.get(key) } : null,
+      plan.team.includes(key)
+        ? { uses: uses(plan, key, record?.stages), conflicts: found.get(key), copy: copyOf(plan, key, byKey.get(key)) }
+        : null,
     toggle: (key) => change(plan.team.includes(key) ? removeFromTeam(plan, key) : addToTeam(plan, key)),
   } : null;
   edit.appendChild(renderRosterPane(uid, roster, entries, state.filters, team, onChange));
@@ -248,7 +292,8 @@ export function renderEndgameView(
     const panes = {
       plan,
       layout: record?.stages,
-      entry: (key: string) => byKey.get(key) ?? unknownEntry(key),
+      entry,
+      mark,
       conflicts: found,
       held,
       hold,
@@ -261,6 +306,13 @@ export function renderEndgameView(
       alert.setAttribute('role', 'alert');
       bar.appendChild(alert);
     }
+    if (state.markFailed) {
+      const alert = el('p', 'endgame-unsaved import-error', "This browser couldn't save your Hand mark.");
+      alert.setAttribute('role', 'alert');
+      bar.appendChild(alert);
+    }
+    const { undo } = state;
+    if (undo?.slot === slot) bar.appendChild(undoBar(undo.message, undo.key, () => change(undo.before)));
     tabs = paneTabs(state, plan, record?.stages, edit);
     const planTeam = teamPane(panes);
     const stages = stagesPane(panes, preview);

@@ -4,6 +4,7 @@
  */
 import { CHARACTERS } from '../data/endgame/characters.ts';
 import { filterRoster, type RosterEntry, type RosterFilters } from '../data/endgame/roster.ts';
+import type { Copy } from '../data/endgame/plan.ts';
 import { clearRoster, type Roster } from '../data/endgame/rosterStore.ts';
 import { button, characterCount, el, openDialog } from './dom.ts';
 import { characterTile, draggable } from './endgameTile.ts';
@@ -34,20 +35,20 @@ function openClearDialog(uid: string, onChange: () => void): void {
     );
     dialog.append(
       el('h2', '', 'Clear Roster'),
-      el('p', 'uid-dialog-warning', `Remove the imported Roster for UID ${uid}? The account stays.`),
+      el('p', 'uid-dialog-warning', `Remove the imported Roster and Hand marks for UID ${uid}? The account stays.`),
       actions,
     );
   });
 }
 
-function accountBar(uid: string, roster: Roster | null, onChange: () => void): HTMLElement {
+function accountBar(uid: string, roster: Roster | null, owned: number, onChange: () => void): HTMLElement {
   const bar = el('div', 'endgame-account');
   const switcher = renderUidSwitcher('hsr', onChange);
   if (switcher) bar.appendChild(switcher);
-  const count = roster?.characters.length;
-  const held = count === undefined ? 'no roster imported' : characterCount(count);
+  const marked = owned ? `${characterCount(owned)} marked by hand` : 'no roster imported';
+  const held = roster ? characterCount(owned) : marked;
   const clear = button('Clear', 'uid-action uid-action-danger', () => openClearDialog(uid, onChange));
-  clear.disabled = !roster;
+  clear.disabled = !roster && !owned;
   bar.append(
     el('span', 'endgame-account-line', `UID ${uid} · ${held}`),
     button('Import', 'uid-action', () => openRosterImportDialog(onChange)),
@@ -72,7 +73,7 @@ function select(label: string, all: string, values: string[], chosen: string, on
 /** Picking the Challenge team from the Roster. */
 export interface TeamPick {
   /** What a picked character's tile shows; null for one not picked. */
-  picked: (key: string) => { uses: number; conflicts?: string[] } | null;
+  picked: (key: string) => { uses: number; conflicts?: string[]; copy: Copy } | null;
   toggle: (key: string) => void;
 }
 
@@ -87,7 +88,7 @@ export function renderRosterPane(
 ): HTMLElement {
   const pane = el('section', 'endgame-pane endgame-roster');
   pane.appendChild(el('h2', '', 'Roster'));
-  if (uid) pane.appendChild(accountBar(uid, roster, onChange));
+  if (uid) pane.appendChild(accountBar(uid, roster, entries.filter((e) => e.owned).length, onChange));
 
   const grid = el('ul', 'endgame-grid');
   const none = el('p', 'endgame-roster-none empty', 'No characters match these filters.');

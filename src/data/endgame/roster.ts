@@ -6,17 +6,23 @@
 import { CHARACTERS } from './characters.ts';
 import type { Element, Path, PeriodRecord } from './periods.ts';
 import type { RosterCharacter } from './rosterImport.ts';
+import type { HandMarks } from './rosterStore.ts';
 
 export interface RosterEntry {
   /** One per character: an id, or a name for the two with several Paths. */
   key: string;
   name: string;
   path: Path | null;
+  /** Every Path they can be given; more than one for Trailblazer and March 7th. */
+  paths: Path[];
   element: Element | null;
   rarity: number;
   /** Portrait file name; null for a character the site doesn't know. */
   portrait: string | null;
+  /** In the import or marked by hand. */
   owned: boolean;
+  /** In the import, so there is no Hand mark to make or take back. */
+  imported: boolean;
   banned: boolean;
   trial: boolean;
   fortune: boolean;
@@ -66,8 +72,14 @@ function portraitName(key: string, form: Form): string | null {
   return key === 'march7th' && form.path === 'The Hunt' ? `${form.name} (The Hunt)` : form.name;
 }
 
-/** `imported` is null with no import; `record` is null when the period has none. */
-export function rosterEntries(imported: readonly RosterCharacter[] | null, record: PeriodRecord | null): RosterEntry[] {
+/** `imported` is null with no import; `record` is null when the period has none.
+ * `chosen` is the Path a Plan has for a character with several. */
+export function rosterEntries(
+  imported: readonly RosterCharacter[] | null,
+  record: PeriodRecord | null,
+  marks: HandMarks = {},
+  chosen: Partial<Record<string, Path>> = {},
+): RosterEntry[] {
   const ownedIds = new Set((imported ?? []).map((c) => c.id));
   return [...formsByKey(imported ?? [])].map(([key, forms]) => {
     const has = (ids: number[] | undefined) => forms.some((f) => ids?.includes(f.id));
@@ -77,18 +89,25 @@ export function rosterEntries(imported: readonly RosterCharacter[] | null, recor
       ((!!form.path && !!record?.bannedPaths?.includes(form.path)) ||
         (!!form.element && !!record?.bannedElements?.includes(form.element)));
 
-    // The imported Path if it isn't banned, else the first that isn't.
+    // The Plan's Path; else the imported one if it isn't banned, else the
+    // first that isn't.
     const own = forms.find((f) => ownedIds.has(f.id));
-    const form = [own, ...forms].find((f) => f && !isBanned(f)) ?? own ?? forms[0];
+    const form =
+      forms.find((f) => chosen[key] && f.path === chosen[key]) ??
+      [own, ...forms].find((f) => f && !isBanned(f)) ??
+      own ??
+      forms[0];
 
     return {
       key,
       name: form.name,
       path: form.path,
+      paths: [...new Set(forms.flatMap((f) => (f.path ? [f.path] : [])))],
       element: form.element,
       rarity: form.rarity,
       portrait: portraitName(key, form),
-      owned: !!own,
+      owned: !!own || !!marks[key]?.owned,
+      imported: !!own,
       banned: isBanned(form),
       trial: has(record?.trial),
       fortune: has(record?.fortune),
