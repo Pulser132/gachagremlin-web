@@ -7,9 +7,9 @@ import {
   conflicts,
   filledSlots,
   removeFromTeam,
-  STAGE_SIZE,
-  stagesByNumber,
   TEAM_SIZE,
+  totalSlots,
+  uses,
   type Plan,
 } from '../data/endgame/plan.ts';
 import { loadPlan, savePlan } from '../data/endgame/planStore.ts';
@@ -18,7 +18,7 @@ import { isUid, UID_HINT } from '../data/endgame/rosterImport.ts';
 import { loadRoster } from '../data/endgame/rosterStore.ts';
 import { ensureAccount, getActiveAccount } from '../data/wishes/store.ts';
 import type { Region } from '../types.ts';
-import { button, el } from './dom.ts';
+import { button, el, fieldset, radio } from './dom.ts';
 import { formatAbsolute } from './format.ts';
 import { openRosterImportDialog } from './rosterImportDialog.ts';
 import { stagesPane, teamPane } from './planPanes.ts';
@@ -34,32 +34,15 @@ export interface EndgameState {
   difficulty: number;
   filters: RosterFilters;
   /** The character picked up, waiting for a slot. */
-  held: string | null;
+  held: { uid: string; key: string } | null;
   /** The pane a narrow screen shows. */
   pane: 'roster' | 'team' | 'stages';
-  unsaved: { uid: string; plan: Plan } | null;
+  /** Plans the browser refused to store, by `uid:period`. */
+  unsaved: Map<string, Plan>;
 }
 
 export function createEndgameState(): EndgameState {
-  return { difficulty: PLANNED_DIFFICULTY, filters: createRosterFilters(), held: null, pane: 'roster', unsaved: null };
-}
-
-function radio(name: string, value: string, label: string, checked: boolean, onPick: () => void): HTMLElement {
-  const wrap = el('label', 'endgame-option');
-  const input = el('input');
-  input.type = 'radio';
-  input.name = name;
-  input.value = value;
-  input.checked = checked;
-  input.addEventListener('change', onPick);
-  wrap.append(input, el('span', '', label));
-  return wrap;
-}
-
-function group(className: string, legend: string): HTMLFieldSetElement {
-  const set = el('fieldset', className);
-  set.appendChild(el('legend', '', legend));
-  return set;
+  return { difficulty: PLANNED_DIFFICULTY, filters: createRosterFilters(), held: null, pane: 'roster', unsaved: new Map() };
 }
 
 /** Marks an announced value as a Preview until its section is confirmed. */
@@ -151,8 +134,18 @@ export function redrawKeepingFocus(container: HTMLElement, draw: () => void): vo
   if (!key) return;
   const controls = [...container.querySelectorAll<HTMLButtonElement>('button, input, select, summary')];
   const find = (wanted: string) => controls.find((node) => !node.disabled && focusKey(node) === wanted);
-  const same = find(key) ?? (next ? find(next) : undefined);
-  (same ?? container.querySelector<HTMLElement>('.endgame-account .uid-select'))?.focus({ preventScroll: true });
+  const candidates = [
+    find(key),
+    next ? find(next) : undefined,
+    container.querySelector<HTMLElement>('.endgame-account .uid-select'),
+    // On a narrow screen the controls above may be in a pane that isn't shown.
+    container.querySelector<HTMLElement>('.endgame-tabs [aria-pressed="true"]'),
+  ];
+  // A hidden control doesn't take focus, so try the next.
+  for (const node of candidates) {
+    node?.focus({ preventScroll: true });
+    if (node && document.activeElement === node) return;
+  }
 }
 
 /** The entry for a team character that neither the list nor the Roster has any more. */
@@ -166,8 +159,7 @@ function unknownEntry(key: string): RosterEntry {
 function countsLine(plan: Plan, layout: Stage[] | undefined, conflicts: Map<string, string[]>): string {
   const total = [...conflicts.values()].reduce((n, why) => n + why.length, 0);
   const found = total ? `⚠ ${total} Conflict${total === 1 ? '' : 's'}` : 'No Conflicts';
-  const slots = stagesByNumber(layout).size * STAGE_SIZE;
-  return `Team ${plan.team.length}/${TEAM_SIZE} · Slots ${filledSlots(plan, layout)}/${slots} · ${found}`;
+  return `Challenge team ${plan.team.length}/${TEAM_SIZE} · Slots ${filledSlots(plan, layout)}/${totalSlots(layout)} · ${found}`;
 }
 
 function paneTabs(state: EndgameState, plan: Plan, layout: Stage[] | undefined, edit: HTMLElement): HTMLElement {
@@ -175,8 +167,8 @@ function paneTabs(state: EndgameState, plan: Plan, layout: Stage[] | undefined, 
   nav.setAttribute('aria-label', 'Planner pane');
   const panes: [EndgameState['pane'], string][] = [
     ['roster', 'Roster'],
-    ['team', `Team ${plan.team.length}/${TEAM_SIZE}`],
-    ['stages', `Stages ${filledSlots(plan, layout)}/${stagesByNumber(layout).size * STAGE_SIZE}`],
+    ['team', `Challenge team ${plan.team.length}/${TEAM_SIZE}`],
+    ['stages', `Stages ${filledSlots(plan, layout)}/${totalSlots(layout)}`],
   ];
   const tabs = panes.map(([pane, label]) =>
     button(label, 'endgame-show', () => {
@@ -219,51 +211,61 @@ export function renderEndgameView(
   const entries = rosterEntries(roster?.characters ?? null, record);
   const byKey = new Map(entries.map((e) => [e.key, e]));
 
-  // A Plan the browser refused to store stays on screen until one is stored.
-  const kept = state.unsaved;
-  const unsaved = kept && kept.uid === uid && kept.plan.period === period.number ? kept.plan : null;
+  // A Plan the browser refused to store stays on screen until it is stored.
+  const slot = `${uid}:${period.number}`;
+  const unsaved = state.unsaved.get(slot);
   const plan = uid ? (unsaved ?? loadPlan(uid, period.number)) : null;
+  // A pick-up belongs to the account it was made on.
+  if (state.held && (state.held.uid !== uid || !plan?.team.includes(state.held.key))) state.held = null;
+  const held = state.held?.key ?? null;
   const change = (next: Plan) => {
-    state.unsaved = savePlan(uid!, next) ? null : { uid: uid!, plan: next };
+    if (next === plan && !unsaved) return;
+    if (state.held && !next.team.includes(state.held.key)) state.held = null;
+    if (savePlan(uid!, next)) state.unsaved.delete(slot);
+    else state.unsaved.set(slot, next);
     onChange();
   };
   const hold = (key: string | null) => {
-    state.held = key;
+    state.held = key ? { uid: uid!, key } : null;
     onChange();
   };
+  const planned = state.difficulty === PLANNED_DIFFICULTY;
+  const found = plan ? conflicts(plan, record, entries) : new Map<string, string[]>();
 
   const edit = el('div', 'endgame-edit');
-  const team: TeamPick | null = plan && {
-    has: (key) => plan.team.includes(key),
+  // Nothing can be picked for a Difficulty there is no information about.
+  const team: TeamPick | null = plan && planned ? {
+    picked: (key) =>
+      plan.team.includes(key) ? { uses: uses(plan, key, record?.stages), conflicts: found.get(key) } : null,
     toggle: (key) => change(plan.team.includes(key) ? removeFromTeam(plan, key) : addToTeam(plan, key)),
-  };
+  } : null;
   edit.appendChild(renderRosterPane(uid, roster, entries, state.filters, team, onChange));
 
-  const planned: HTMLElement[] = [];
+  const parts: HTMLElement[] = [];
+  let tabs: HTMLElement | null = null;
   const bar = el('div', 'endgame-planbar');
   if (plan) {
-    const conflictsFound = conflicts(plan, record, entries);
     const panes = {
       plan,
       layout: record?.stages,
       entry: (key: string) => byKey.get(key) ?? unknownEntry(key),
-      conflicts: conflictsFound,
-      held: state.held && plan.team.includes(state.held) ? state.held : null,
+      conflicts: found,
+      held,
       hold,
       change,
     };
     const preview = record?.stages && record.confirmed?.stages ? null : PREVIEW;
-    bar.appendChild(el('p', 'endgame-counts', countsLine(plan, record?.stages, conflictsFound)));
+    bar.appendChild(el('p', 'endgame-counts', countsLine(plan, record?.stages, found)));
     if (unsaved) {
       const alert = el('p', 'endgame-unsaved import-error', "This browser couldn't save your Plan.");
       alert.setAttribute('role', 'alert');
       bar.appendChild(alert);
     }
-    const tabs = paneTabs(state, plan, record?.stages, edit);
+    tabs = paneTabs(state, plan, record?.stages, edit);
     const planTeam = teamPane(panes);
     const stages = stagesPane(panes, preview);
     edit.append(planTeam, stages);
-    planned.push(bar, planTeam, stages, tabs);
+    parts.push(bar, planTeam, stages, tabs);
     if (panes.held) {
       view.addEventListener('keydown', (event) => {
         if (event.key === 'Escape') hold(null);
@@ -273,24 +275,20 @@ export function renderEndgameView(
     edit.appendChild(startPanel(onChange));
   }
 
-  const showDifficulty = () => {
-    const shown = state.difficulty === PLANNED_DIFFICULTY;
-    for (const node of planned) node.hidden = !shown;
-    // With nothing to plan there is one pane to see besides the message.
-    edit.classList.toggle('unplanned', !shown || !plan);
-    placeholder.hidden = shown;
-    placeholder.textContent = shown ? '' : `No information is available yet for Difficulty ${state.difficulty}.`;
-  };
-  const difficulty = group('endgame-difficulty', 'Difficulty');
+  for (const node of parts) node.hidden = !planned;
+  // With nothing to plan there is one pane to see besides the message.
+  edit.classList.toggle('unplanned', !planned || !plan);
+  placeholder.hidden = planned;
+  placeholder.textContent = planned ? '' : `No information is available yet for Difficulty ${state.difficulty}.`;
+  const difficulty = fieldset('endgame-difficulty', 'Difficulty');
   for (const n of DIFFICULTIES) {
     difficulty.appendChild(
       radio('endgame-difficulty', String(n), String(n), n === state.difficulty, () => {
         state.difficulty = n;
-        showDifficulty();
+        onChange();
       }),
     );
   }
-  showDifficulty();
 
   const summary = el('div', 'endgame-summary');
   summary.append(
@@ -300,6 +298,6 @@ export function renderEndgameView(
   );
 
   view.append(modes, difficulty, summary, assumedNote(), bar, placeholder, edit);
-  if (plan) view.appendChild(planned.at(-1)!);
+  if (tabs) view.appendChild(tabs);
   return view;
 }

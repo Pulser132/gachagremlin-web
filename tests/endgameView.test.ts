@@ -115,13 +115,13 @@ describe('Endgame stages', () => {
   it('has no information yet for Difficulties 1 to 3', () => {
     const state = createEndgameState();
     const view = mount(shown(PERIOD_RECORDS[0]), state);
-    const stages = view.querySelector<HTMLElement>('.endgame-stages')!;
-    const placeholder = view.querySelector<HTMLElement>('.endgame-placeholder')!;
-    expect([stages.hidden, placeholder.hidden]).toEqual([false, true]);
+    const stages = () => view.querySelector<HTMLElement>('.endgame-stages')!;
+    const placeholder = () => view.querySelector<HTMLElement>('.endgame-placeholder')!;
+    expect([stages().hidden, placeholder().hidden]).toEqual([false, true]);
 
     radio(view, 'endgame-difficulty', '2').click();
-    expect([stages.hidden, placeholder.hidden]).toEqual([true, false]);
-    expect(placeholder.textContent).toBe('No information is available yet for Difficulty 2.');
+    expect([stages().hidden, placeholder().hidden]).toEqual([true, false]);
+    expect(placeholder().textContent).toBe('No information is available yet for Difficulty 2.');
 
     const again = mount(shown(PERIOD_RECORDS[0]), state);
     expect(radio(again, 'endgame-difficulty', '2').checked).toBe(true);

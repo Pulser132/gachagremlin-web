@@ -64,7 +64,7 @@ beforeEach(() => {
 describe('picking the Challenge team', () => {
   it('adds from the Roster, saves as it goes and removes again', () => {
     mount();
-    expect(count()).toBe('Team 0/24 · Slots 0/48 · No Conflicts');
+    expect(count()).toBe('Challenge team 0/24 · Slots 0/48 · No Conflicts');
     rosterTile('Kafka').click();
     expect(rosterTile('Kafka').getAttribute('aria-pressed')).toBe('true');
     expect(plan().team).toEqual(['1005']);
@@ -83,7 +83,7 @@ describe('picking the Challenge team', () => {
     expect(teamTile('Sushang').textContent).toContain('The Hunt is banned');
     expect(teamTile('Welt').getAttribute('aria-label')).toContain('Conflict: Not owned, on trial or borrowed');
     // Sushang: banned. Welt: banned and unowned.
-    expect(count()).toBe('Team 2/24 · Slots 0/48 · ⚠ 3 Conflicts');
+    expect(count()).toBe('Challenge team 2/24 · Slots 0/48 · ⚠ 3 Conflicts');
   });
 });
 
@@ -95,7 +95,7 @@ describe('stage assignment', () => {
     slot('1', 0).click();
     slot('2', 0).click();
     expect(teamTile('Kafka').querySelector('.endgame-pips')!.textContent).toBe('●●');
-    expect(count()).toBe('Team 1/24 · Slots 2/48 · No Conflicts');
+    expect(count()).toBe('Challenge team 1/24 · Slots 2/48 · No Conflicts');
     slot('3', 0).click();
     expect(teamTile('Kafka').querySelector('.endgame-pips')!.textContent).toBe('3/2');
     expect(slot('3', 0).getAttribute('aria-label')).toContain('Conflict: Used 3 times (limit 2)');
@@ -107,7 +107,7 @@ describe('stage assignment', () => {
     slot('1', 0).click();
     teamTile('Kafka').click(); // put down
     slot('1', 0).click();
-    expect(count()).toBe('Team 1/24 · Slots 0/48 · No Conflicts');
+    expect(count()).toBe('Challenge team 1/24 · Slots 0/48 · No Conflicts');
   });
 
   it('cancels a pick-up with Escape', () => {
@@ -125,7 +125,7 @@ describe('stage assignment', () => {
     slot('1', 0).click();
     $('.endgame-remove').click();
     expect(plan().team).toEqual([]);
-    expect(count()).toBe('Team 0/24 · Slots 0/48 · No Conflicts');
+    expect(count()).toBe('Challenge team 0/24 · Slots 0/48 · No Conflicts');
   });
 
   it('keeps separate 7A and 7B teams, and saves the chosen side', () => {
@@ -184,13 +184,13 @@ describe('Plans', () => {
     rosterTile('Kafka').click();
     ensureAccount('hsr', OTHER);
     mount();
-    expect(count()).toContain('Team 0/24');
+    expect(count()).toContain('Challenge team 0/24');
     ensureAccount('hsr', UID);
     mount();
-    expect(count()).toContain('Team 1/24');
+    expect(count()).toContain('Challenge team 1/24');
     period = { number: 2, record: null, status: 'running' };
     mount();
-    expect(count()).toContain('Team 0/24');
+    expect(count()).toContain('Challenge team 0/24');
   });
 
   it('goes with its account', () => {
@@ -219,6 +219,86 @@ describe('Plans', () => {
     rosterTile('Welt').click();
     expect($('.endgame-unsaved')).toBeNull();
     expect(plan().team).toEqual(['1005', '1004']);
+  });
+});
+
+describe('review fixes', () => {
+  it('shows uses and Conflicts on Roster tiles too', () => {
+    mount();
+    rosterTile('Sushang').click();
+    teamTile('Sushang').click();
+    slot('1', 0).click();
+    expect(rosterTile('Sushang').querySelector('.endgame-pips')!.textContent).toBe('●○');
+    expect(rosterTile('Sushang').getAttribute('aria-label')).toContain('Conflict: The Hunt is banned');
+  });
+
+  it('leaves the Plan alone at a Difficulty with no information', () => {
+    mount();
+    $('input[name="endgame-difficulty"][value="2"]').click();
+    expect($('.endgame-roster button.endgame-tile')).toBeNull();
+    $('input[name="endgame-difficulty"][value="4"]').click();
+    rosterTile('Kafka').click();
+    expect(plan().team).toEqual(['1005']);
+  });
+
+  it('does not carry a pick-up to another account or back after removal', () => {
+    saveRoster(OTHER, []);
+    ensureAccount('hsr', OTHER);
+    mount();
+    rosterTile('Kafka').click();
+    ensureAccount('hsr', UID);
+    mount();
+    holdKafka();
+    ensureAccount('hsr', OTHER);
+    mount();
+    expect($('.endgame-holding')).toBeNull();
+    ensureAccount('hsr', UID);
+    mount();
+    teamTile('Kafka').click();
+    rosterTile('Kafka').click();
+    rosterTile('Kafka').click();
+    expect($('.endgame-holding')).toBeNull();
+  });
+
+  it('keeps each account\'s unsaved Plan', () => {
+    saveRoster(OTHER, []);
+    ensureAccount('hsr', UID);
+    mount();
+    const setItem = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('quota');
+    });
+    rosterTile('Kafka').click();
+    setItem.mockRestore();
+    ensureAccount('hsr', OTHER);
+    mount();
+    rosterTile('Welt').click();
+    ensureAccount('hsr', UID);
+    mount();
+    expect(teamTile('Kafka')).toBeDefined();
+    expect($('.endgame-unsaved')).not.toBeNull();
+  });
+
+  it('opens a damaged stored Plan instead of a blank tab', () => {
+    localStorage.setItem(
+      `gachagremlin:plans:hsr:${UID}`,
+      JSON.stringify({ 1: { period: 1, team: ['1005', 7], stages: { '1': 'x', '2': ['1005'] } } }),
+    );
+    mount();
+    expect(count()).toContain('Challenge team 1/24 · Slots 1/48');
+    expect(slot('1', 3)).not.toBeNull();
+    expect(slot('2', 3)).not.toBeNull();
+  });
+
+  it('does not re-save when nothing changes', () => {
+    mount();
+    holdKafka();
+    slot('1', 0).click();
+    const setItem = vi.spyOn(localStorage, 'setItem');
+    drag(slot('1', 0), slot('1', 0));
+    drag(slot('1', 0), $('.endgame-team'));
+    drag(rosterTile('Kafka'), slot('1', 0));
+    expect(setItem).not.toHaveBeenCalled();
+    setItem.mockRestore();
   });
 });
 

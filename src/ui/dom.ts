@@ -30,3 +30,21 @@ export function openDialog(className: string, build: (dialog: HTMLDialogElement)
     dialog.setAttribute('open', ''); // test DOMs without full <dialog> support
   }
 }
+
+export function radio(name: string, value: string, label: string, checked: boolean, onPick: () => void): HTMLElement {
+  const wrap = el('label', 'endgame-option');
+  const input = el('input');
+  input.type = 'radio';
+  input.name = name;
+  input.value = value;
+  input.checked = checked;
+  input.addEventListener('change', onPick);
+  wrap.append(input, el('span', '', label));
+  return wrap;
+}
+
+export function fieldset(className: string, legend: string): HTMLFieldSetElement {
+  const set = el('fieldset', className);
+  set.appendChild(el('legend', '', legend));
+  return set;
+}

@@ -8,7 +8,7 @@ import type { RosterEntry } from './roster.ts';
 
 export const TEAM_SIZE = 24;
 export const STAGE_SIZE = 4;
-const MAX_USES = 2;
+export const MAX_USES = 2;
 
 /** Which copy of a character is used, where the player has said. */
 export type Copy = 'own' | 'trial' | 'borrowed';
@@ -70,7 +70,9 @@ export function removeFromTeam(plan: Plan, key: string): Plan {
 }
 
 function setSlot(plan: Plan, stageId: string, index: number, key: string | null): Plan {
-  const slots = slotsOf(plan, stageId).map((k, i) => (i === index ? key : k));
+  const current = slotsOf(plan, stageId);
+  if (current[index] === key) return plan;
+  const slots = current.map((k, i) => (i === index ? key : k));
   return { ...plan, stages: { ...plan.stages, [stageId]: slots } };
 }
 
@@ -89,13 +91,19 @@ export interface SlotRef {
 
 /** Moves one slot's character to another, swapping with anyone already there. */
 export function moveSlot(plan: Plan, from: SlotRef, to: SlotRef): Plan {
+  if (from.stage === to.stage && from.index === to.index) return plan;
   const moving = slotsOf(plan, from.stage)[from.index];
   const displaced = slotsOf(plan, to.stage)[to.index];
   return setSlot(setSlot(plan, from.stage, from.index, displaced), to.stage, to.index, moving);
 }
 
 export function chooseSide(plan: Plan, number: string, side: string): Plan {
-  return { ...plan, sides: { ...plan.sides, [number]: side } };
+  return plan.sides[number] === side ? plan : { ...plan, sides: { ...plan.sides, [number]: side } };
+}
+
+/** How many places a layout has to fill. */
+export function totalSlots(layout?: readonly Stage[]): number {
+  return stagesByNumber(layout).size * STAGE_SIZE;
 }
 
 export function uses(plan: Plan, key: string, layout?: readonly Stage[]): number {

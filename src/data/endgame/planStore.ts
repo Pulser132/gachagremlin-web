@@ -2,7 +2,7 @@
  * Each Star Rail UID's Plans, one per Challenge period, together under
  * `gachagremlin:plans:hsr:<uid>`.
  */
-import { emptyPlan, type Plan } from './plan.ts';
+import { emptyPlan, STAGE_SIZE, type Plan, type Slots } from './plan.ts';
 
 const plansKey = (uid: string) => `gachagremlin:plans:hsr:${uid}`;
 
@@ -15,10 +15,25 @@ function loadPlans(uid: string): Record<number, Plan> {
   }
 }
 
-/** An empty Plan if nothing has been saved for the period. */
+const isKey = (value: unknown): value is string => typeof value === 'string';
+
+/** An empty Plan if nothing has been saved for the period. Anything damaged in
+ * a stored one is left out, so that it can't stop the tab from drawing. */
 export function loadPlan(uid: string, period: number): Plan {
-  const plan = loadPlans(uid)[period];
-  return plan && Array.isArray(plan.team) ? plan : emptyPlan(period);
+  const stored = loadPlans(uid)[period];
+  if (!stored || !Array.isArray(stored.team)) return emptyPlan(period);
+  const stages = Object.entries(stored.stages ?? {}).map(([id, slots]): [string, Slots] => [
+    id,
+    Array.from({ length: STAGE_SIZE }, (_, i) => (Array.isArray(slots) && isKey(slots[i]) ? slots[i] : null)),
+  ]);
+  return {
+    ...emptyPlan(period),
+    editedAt: stored.editedAt ?? 0,
+    team: stored.team.filter(isKey),
+    copies: stored.copies ?? {},
+    stages: Object.fromEntries(stages),
+    sides: stored.sides ?? {},
+  };
 }
 
 export function hasPlans(uid: string): boolean {

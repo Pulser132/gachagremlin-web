@@ -1,5 +1,5 @@
 /** The character tile the Endgame panes share, and dragging characters about. */
-import type { SlotRef } from '../data/endgame/plan.ts';
+import { MAX_USES, type SlotRef } from '../data/endgame/plan.ts';
 import type { RosterEntry } from '../data/endgame/roster.ts';
 import { portraitUrl } from '../data/wishes/portraits/resolve.ts';
 import { el } from './dom.ts';
@@ -67,7 +67,7 @@ export function characterTile(entry: RosterEntry, options: TileOptions = {}): HT
     entry.banned && 'banned',
     entry.owned ? 'owned' : 'not owned',
     ...roles.map((role) => role.label),
-    uses !== undefined && `used ${uses} of 2`,
+    uses !== undefined && `used ${uses} of ${MAX_USES}`,
     ...conflicts.map((why) => `Conflict: ${why}`),
   ].filter(Boolean).join(', ');
   const label = prefix ? `${prefix}: ${details}` : details;
@@ -91,10 +91,9 @@ export function characterTile(entry: RosterEntry, options: TileOptions = {}): HT
   node.append(face(entry), badges, el('span', 'endgame-name', entry.name));
   if (entry.banned) node.appendChild(el('span', 'endgame-ban', 'Banned'));
   if (uses !== undefined) {
-    const over = uses > 2;
-    node.appendChild(
-      el('span', over ? 'endgame-pips over' : 'endgame-pips', over ? `${uses}/2` : '●'.repeat(uses) + '○'.repeat(2 - uses)),
-    );
+    const over = uses > MAX_USES;
+    const pips = over ? `${uses}/${MAX_USES}` : '●'.repeat(uses) + '○'.repeat(MAX_USES - uses);
+    node.appendChild(el('span', over ? 'endgame-pips over' : 'endgame-pips', pips));
   }
   if (showReasons) {
     for (const why of conflicts) node.appendChild(el('span', 'endgame-conflict', why));

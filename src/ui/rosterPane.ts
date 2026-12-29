@@ -71,7 +71,8 @@ function select(label: string, all: string, values: string[], chosen: string, on
 
 /** Picking the Challenge team from the Roster. */
 export interface TeamPick {
-  has: (key: string) => boolean;
+  /** What a picked character's tile shows; null for one not picked. */
+  picked: (key: string) => { uses: number; conflicts?: string[] } | null;
   toggle: (key: string) => void;
 }
 
@@ -103,10 +104,11 @@ export function renderRosterPane(
     grid.replaceChildren(
       ...matching.map((entry) => {
         const item = el('li');
+        const picked = team?.picked(entry.key);
         const tile = characterTile(
           entry,
           team
-            ? { onPress: () => team.toggle(entry.key), pressed: team.has(entry.key), focus: `roster:${entry.key}` }
+            ? { onPress: () => team.toggle(entry.key), pressed: !!picked, focus: `roster:${entry.key}`, ...picked }
             : {},
         );
         if (team) draggable(tile, { key: entry.key });

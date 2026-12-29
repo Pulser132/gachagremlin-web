@@ -15,7 +15,7 @@ import {
   type Plan,
 } from '../data/endgame/plan.ts';
 import type { RosterEntry } from '../data/endgame/roster.ts';
-import { button, el } from './dom.ts';
+import { button, el, fieldset, radio } from './dom.ts';
 import { characterTile, draggable, dropTarget, type Dragged } from './endgameTile.ts';
 
 /** What both panes draw from and change. */
@@ -38,10 +38,9 @@ export function teamPane({ plan, layout, entry, conflicts, held, hold, change }:
 
   if (held) {
     const panel = el('div', 'endgame-holding');
-    const remove = button('Remove from team', 'uid-action uid-action-danger endgame-remove', () => {
-      hold(null);
-      change(removeFromTeam(plan, held));
-    });
+    const remove = button('Remove from Challenge team', 'uid-action uid-action-danger endgame-remove', () =>
+      change(removeFromTeam(plan, held)),
+    );
     const cancel = button('Cancel', 'uid-action', () => hold(null));
     // Both controls go away with the panel; say where the keyboard goes next.
     remove.dataset.focusNext = `roster:${held}`;
@@ -116,18 +115,13 @@ function stageRow(view: PlanView, number: string, sides: Stage[]): HTMLElement {
   row.append(el('h3', 'endgame-stage-name', `Stage ${stage.id}`), info);
 
   if (sides.length > 1) {
-    const choice = el('fieldset', 'endgame-sides');
-    choice.appendChild(el('legend', '', `Stage ${number} side`));
+    const choice = fieldset('endgame-sides', `Stage ${number} side`);
     for (const side of sides) {
-      const label = el('label', 'endgame-option');
-      const input = el('input');
-      input.type = 'radio';
-      input.name = `endgame-side-${number}`;
-      input.value = side.id;
-      input.checked = side === stage;
-      input.addEventListener('change', () => view.change(chooseSide(view.plan, number, side.id)));
-      label.append(input, el('span', '', side.id));
-      choice.appendChild(label);
+      choice.appendChild(
+        radio(`endgame-side-${number}`, side.id, side.id, side === stage, () =>
+          view.change(chooseSide(view.plan, number, side.id)),
+        ),
+      );
     }
     row.appendChild(choice);
   }

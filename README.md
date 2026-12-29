@@ -36,6 +36,10 @@ your server region: bans, dates and the 12 stages. Periods are hand-added record
 section `confirmed` to drop its "Preview, may change" label (stages also need their
 own `stages` list; period one's borrowed layout is always a Preview).
 
+Each account keeps one Plan per period: a Challenge team of 24 and who plays each
+stage, set by buttons or by dragging and saved as you go. Broken rules show as
+Conflicts and nothing is blocked. Plans stay in this browser and aren't in backups yet.
+
 ## Wish tracker
 
 The **Wishes** tab (next to Events) tracks pity, 50/50 status, and full pull history for
