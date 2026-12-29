@@ -234,14 +234,29 @@ Two extra scripts:
 
 ```bash
 npx tsx scripts/smoke.ts        # live check: fetches one real event per game
-npm run gen:portraits           # re-sweeps the wikis for the portrait-name manifest
+npm run gen:lists               # re-sweeps the wikis for the character, Light Cone and portrait lists
 ```
 
-`gen:portraits` is a by-hand chore, never part of a build — a build must not touch the network.
-It rewrites `src/data/wishes/portraits/<game>.ts` and leaves the change as a reviewable diff.
-Additions land on their own; if a name would be **dropped** it prints the list, writes nothing and
-exits non-zero, because nothing tells "Fandom deleted this" apart from "that API call had a bad
-day" except a human reading the diff. Re-run with `npm run gen:portraits -- --force` to accept it.
+`gen:lists` is never part of a build — a build must not touch the network. It rewrites
+`src/data/endgame/characters.ts` and `lightcones.ts` and the portrait manifests in
+`src/data/wishes/portraits/`, leaving the change as a reviewable diff. Unreleased characters are
+left out. If any list would **lose** an entry it prints it, writes nothing and exits non-zero,
+because nothing tells "Fandom deleted this" apart from "that API call had a bad day" except a
+human reading the names. Re-run with `npm run gen:lists -- --force` to accept it.
+
+### The weekly queue
+
+[`.github/workflows/portraits.yml`](.github/workflows/portraits.yml) runs the same generator every
+Monday. New and changed entries collect in one pull request; merging it publishes them. A removal
+holds the pull request back and opens an issue. While either is waiting, the maintainer is assigned
+and mentioned on Discord each week.
+
+To refuse an entry, add it to `scripts/queue-blocklist.json` on `main` (characters and Light Cones by
+id, portraits by name). A blocked entry stays as it is committed: never added, changed or reported
+as removed.
+
+**Maintainer setup.** Two repo secrets: `DISCORD_WEBHOOK_URL` (a channel webhook) and
+`DISCORD_USER_ID` (who to mention). The repo must also let GitHub Actions create pull requests.
 
 ### Events parity with the bot
 
@@ -291,8 +306,12 @@ doesn't depend on Fandom's or HoYoverse's uptime:
 - `tests/portraitManifest.test.ts` — guards on the generated manifest (sorted, duplicate-free,
   verbatim NFC names, the punctuated spellings present) and that no build script invokes the
   generator.
-- `tests/portraitGenerator.test.ts` — the generator's pure seams: recovering a name from a file
-  title, keeping only redirects that resolve to a real upload, and the refuse-on-removal rule.
+- `tests/portraitGenerator.test.ts` — the portrait sweep's pure seams: recovering a name from a file
+  title, keeping only redirects that resolve to a real upload, and writing nothing on a removal.
+- `tests/characterLists.test.ts` — wiki module parsing and the unreleased filter (per Path for
+  Trailblazer and March 7th).
+- `tests/reviewQueue.test.ts` — the weekly queue: new and changed entries, the block list, a removal
+  holding the pull request, and the Discord notice.
 - `tests/pity.test.ts` — pity counts and 50/50 guarantee state, including banner-group merging
   (Genshin 301+400).
 - `tests/reminders.test.ts` — the stable event key (stable across whitespace/case, distinct per

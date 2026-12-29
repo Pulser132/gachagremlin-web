@@ -7,7 +7,7 @@
  * nor `src/data/wishes/banners.ts` (pity rules).
  *
  * Adding a game is two steps: add its entry here, then run
- * `npm run gen:portraits`. Nothing else is per-game. A game with no entry at
+ * `npm run gen:lists`. Nothing else is per-game. A game with no entry at
  * all renders exactly as it does today — that's the shipping state for Genshin
  * and ZZZ, and `Partial<Record<…>>` is what makes it a type-level fact rather
  * than a convention.

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { nameFromTitle, namesFromSweeps, parseArgs, planWrite, renderManifest, toGameSummary } from '../scripts/portraits.ts';
+import { parseArgs, writeAll, type Planned } from '../scripts/lists.ts';
+import { nameFromTitle, namesFromSweeps, renderManifest } from '../scripts/portraits.ts';
 
 describe('nameFromTitle', () => {
   it('recovers a name from an allimages underscored filename', () => {
@@ -78,43 +79,6 @@ describe('namesFromSweeps', () => {
   });
 });
 
-describe('planWrite', () => {
-  const set = (...names: string[]) => new Set(names);
-
-  it('writes when the sweep only adds names', () => {
-    const plan = planWrite(set('Acheron'), set('Acheron', 'Kafka'), false);
-    expect(plan).toMatchObject({ added: ['Kafka'], removed: [], write: true });
-  });
-
-  it('writes nothing, and reports no change, when the sweep matches the committed set', () => {
-    const plan = planWrite(set('Acheron', 'Kafka'), set('Kafka', 'Acheron'), false);
-    expect(plan).toMatchObject({ added: [], removed: [], write: false });
-  });
-
-  it('refuses to write when a name would be dropped', () => {
-    // Nothing tells "Fandom deleted this" apart from "that API call had a bad
-    // day" except a human reading the diff.
-    const plan = planWrite(set('Acheron', 'Kafka'), set('Acheron'), false);
-    expect(plan).toMatchObject({ added: [], removed: ['Kafka'], write: false, refused: true });
-  });
-
-  it('accepts a removal under --force', () => {
-    const plan = planWrite(set('Acheron', 'Kafka'), set('Acheron'), true);
-    expect(plan).toMatchObject({ removed: ['Kafka'], write: true, refused: false });
-  });
-
-  it('writes the first run, when nothing is committed yet', () => {
-    const plan = planWrite(null, set('Acheron'), false);
-    expect(plan).toMatchObject({ added: ['Acheron'], removed: [], write: true });
-  });
-
-  it('reports both sides of a rename, sorted, so the diff is readable', () => {
-    const plan = planWrite(set('B', 'A', 'Old'), set('B', 'A', 'New', 'Also'), false);
-    expect(plan.added).toEqual(['Also', 'New']);
-    expect(plan.removed).toEqual(['Old']);
-  });
-});
-
 describe('renderManifest', () => {
   it('emits a sorted, quoted set under a per-game export name', () => {
     const source = renderManifest('hsr', ['Acheron', "It's Showtime", 'Dan Heng • Imbibitor Lunae']);
@@ -160,15 +124,23 @@ describe('parseArgs', () => {
   });
 });
 
-describe('toGameSummary', () => {
-  it('carries a plan into the per-game shape the CI workflow reads', () => {
-    const plan = { added: ['Kafka'], removed: [], write: true, refused: false };
-    expect(toGameSummary('hsr', plan)).toEqual({
-      game: 'hsr',
-      added: ['Kafka'],
-      removed: [],
-      refused: false,
-      wrote: true,
-    });
+describe('writeAll', () => {
+  const planned = (label: string, added: string[], removed: string[] = []): Planned => ({
+    summary: { label, added, changed: [], removed, refused: removed.length > 0 },
+    path: new URL(`file:///${label}`),
+    source: label,
+  });
+  const written = (lists: Planned[]) => {
+    const out: string[] = [];
+    writeAll(lists, (_, source) => out.push(source));
+    return out;
+  };
+
+  it('writes only the lists that differ', () => {
+    expect(written([planned('a', ['x']), planned('b', [])])).toEqual(['a']);
+  });
+
+  it('writes nothing at all when any list would lose an entry', () => {
+    expect(written([planned('a', ['x']), planned('b', [], ['y'])])).toEqual([]);
   });
 });

@@ -52,10 +52,10 @@ describe('HSR_PORTRAIT_NAMES', () => {
 describe('the generator and the build', () => {
   it('is never invoked by a build — a build must not touch the network', () => {
     const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-    expect(pkg.scripts['gen:portraits']).toBe('tsx scripts/portraits.ts');
+    expect(pkg.scripts['gen:lists']).toBe('tsx scripts/lists.ts');
     for (const [name, script] of Object.entries(pkg.scripts as Record<string, string>)) {
-      if (name === 'gen:portraits') continue;
-      expect(script).not.toMatch(/portraits/);
+      if (name === 'gen:lists') continue;
+      expect(script).not.toMatch(/portraits|lists/);
     }
   });
 });

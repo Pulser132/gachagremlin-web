@@ -8,7 +8,7 @@ import { toUnix } from '../wiki/times.ts';
 
 export type Path =
   | 'Destruction' | 'The Hunt' | 'Erudition' | 'Harmony' | 'Nihility'
-  | 'Preservation' | 'Abundance' | 'Remembrance' | 'Elation';
+  | 'Preservation' | 'Abundance' | 'Remembrance' | 'Elation' | 'Finality';
 
 export type Element = 'Physical' | 'Fire' | 'Ice' | 'Lightning' | 'Wind' | 'Quantum' | 'Imaginary';
 
