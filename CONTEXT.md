@@ -79,13 +79,20 @@ into teams of four across a series of stages.
 _Avoid_: Isee's Journey (the wiki's current name for it; the official post says Odyssey)
 
 **Challenge period**:
-One fixed run of Isee's Odyssey, with its own bans, special characters and bosses.
+One fixed run of Isee's Odyssey, with its own bans, special characters and bosses. Periods
+are numbered in order from the first, and the number is what identifies one, even before its
+details are announced.
 _Avoid_: Season, Phase, Event (see above)
 
 **Preview**:
 Information about a Challenge period that was announced before it could be confirmed, and
 so may still change. Distinct from information that hasn't been announced at all.
 _Avoid_: Draft, Leak
+
+**Assumed rule**:
+A rule of Isee's Odyssey that the official announcement doesn't settle, applied anyway and
+flagged to the player until it is confirmed.
+_Avoid_: Preview (announced information that may change)
 
 **Challenge team**:
 The full set of characters a player brings into a Challenge period, from which every
