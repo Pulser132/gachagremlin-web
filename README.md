@@ -33,7 +33,8 @@ identity the bot can share.
 Star Rail only. It shows the current or upcoming Isee's Odyssey Challenge period for
 your server region: bans, dates and the 12 stages. Periods are hand-added records in
 `src/data/endgame/periods.ts`; leave out anything not yet announced, and mark a
-section `confirmed` to drop its "Preview, may change" label.
+section `confirmed` to drop its "Preview, may change" label (stages also need their
+own `stages` list; period one's borrowed layout is always a Preview).
 
 ## Wish tracker
 

@@ -44,19 +44,26 @@ function group(className: string, legend: string): HTMLFieldSetElement {
   return set;
 }
 
+/** Marks an announced value as a Preview until its section is confirmed. */
+function labelled(line: string, confirmed: boolean | undefined): string {
+  return confirmed ? line : `${line} · ${PREVIEW}`;
+}
+
 function datesLine({ record }: ShownPeriod, region: Region): string {
   const date = (walltime?: string) => (walltime ? formatAbsolute(serverUnix(walltime, region)) : 'Not announced');
   const line = `Starts: ${date(record?.start)} · Ends: ${date(record?.end)}`;
-  const preview = (record?.start || record?.end) && !record.confirmed?.dates;
-  return preview ? `${line} · ${PREVIEW}` : line;
+  return record?.start || record?.end ? labelled(line, record.confirmed?.dates) : line;
 }
 
 function bansLine({ record }: ShownPeriod): string {
   if (!record) return "Details not announced. Bans aren't being checked.";
   const { bannedPaths, bannedElements } = record;
   if (!bannedPaths && !bannedElements) return 'Banned: Not announced';
-  const line = `Banned: ${[...(bannedPaths ?? []), ...(bannedElements ?? [])].join(', ') || 'none'}`;
-  return record.confirmed?.bans ? line : `${line} · ${PREVIEW}`;
+  const parts: string[] = [...(bannedPaths ?? []), ...(bannedElements ?? [])];
+  if (!parts.length) parts.push('none');
+  if (!bannedPaths) parts.push('Paths not announced');
+  if (!bannedElements) parts.push('elements not announced');
+  return labelled(`Banned: ${parts.join(', ')}`, record.confirmed?.bans);
 }
 
 function assumedNote(): HTMLElement {

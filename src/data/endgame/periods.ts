@@ -66,7 +66,7 @@ export const ASSUMED_RULES: string[] = [
   'Trial and borrowed characters take places in the 24 and have two uses each. Both are optional.',
   'Trailblazer and March 7th are each one character with one Path for the whole Plan. Bans apply to the chosen Path.',
   'A trial character you own appears once, as your copy or the trial copy, never both.',
-  'Any one character can be marked borrowed, owned or not. Bans still apply.',
+  "Any one character can be marked borrowed, owned or not. It can't sit beside an owned or trial copy of itself, and bans still apply.",
 ];
 
 const SIX_WEEKS_SECONDS = 6 * 7 * 24 * 60 * 60;
@@ -90,13 +90,15 @@ export interface ShownPeriod {
 export function selectPeriod(records: PeriodRecord[], region: Region, nowMs: number): ShownPeriod {
   const now = nowMs / 1000;
   let previousEnd: number | null = null;
-  for (const record of records) {
+  for (const [i, record] of records.entries()) {
     const start: number | null = record.start ? serverUnix(record.start, region) : previousEnd;
     const end: number | null = record.end
       ? serverUnix(record.end, region)
       : start === null ? null : start + SIX_WEEKS_SECONDS;
     previousEnd = end;
-    if (end !== null && now >= end) continue;
+    // A later period having started ends this one, even with no dates of its own.
+    const superseded = records.slice(i + 1).some((r) => r.start && now >= serverUnix(r.start, region));
+    if (superseded || (end !== null && now >= end)) continue;
     return { number: record.number, record, status: start !== null && now >= start ? 'running' : 'upcoming' };
   }
   // Counting further past the last record is the rollover work (#125).

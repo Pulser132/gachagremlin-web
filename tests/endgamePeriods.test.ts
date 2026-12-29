@@ -34,6 +34,12 @@ describe('selectPeriod', () => {
     expect(selectPeriod(one, 'Asia', utc('2027-02-11T20:00'))).toMatchObject({ number: 2, status: 'running' });
   });
 
+  it('ends an undated record once a later one has started', () => {
+    const later: PeriodRecord[] = [{ number: 1 }, { number: 2, start: '2027-01-01 04:00' }];
+    expect(selectPeriod(later, 'Asia', utc('2027-01-02T00:00'))).toMatchObject({ number: 2, status: 'running' });
+    expect(selectPeriod(later, 'Asia', utc('2026-12-01T00:00'))).toMatchObject({ number: 1, status: 'upcoming' });
+  });
+
   it('has no record once every record has ended', () => {
     const shown = selectPeriod(dated, 'Asia', utc('2028-01-01T00:00'));
     expect(shown).toEqual({ number: 3, record: null, status: 'running' });

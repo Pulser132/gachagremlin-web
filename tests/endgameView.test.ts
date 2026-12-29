@@ -47,6 +47,13 @@ describe('Endgame header', () => {
     expect(text(view, '.endgame-bans')).toBe('Banned: Not announced');
   });
 
+  it('says which half of the bans is not announced', () => {
+    const view = mount(shown({ number: 2, bannedPaths: ['The Hunt'] }));
+    expect(text(view, '.endgame-bans')).toBe('Banned: The Hunt, elements not announced · Preview, may change');
+    const other = mount(shown({ number: 2, bannedElements: ['Ice'] }));
+    expect(text(other, '.endgame-bans')).toBe('Banned: Ice, Paths not announced · Preview, may change');
+  });
+
   it('says a period with no record has no details and its bans are not checked', () => {
     const view = mount(shown(null, { status: 'running' }));
     expect(text(view, '.endgame-bans')).toBe("Details not announced. Bans aren't being checked.");
@@ -58,6 +65,7 @@ describe('Endgame header', () => {
     const view = mount(shown(PERIOD_RECORDS[0]));
     expect(text(view, '.endgame-assumed summary')).toBe('Some rules are assumed until the mode is live');
     expect(view.querySelectorAll('.endgame-assumed li')).toHaveLength(4);
+    expect(text(view, '.endgame-assumed li:last-child')).toContain("can't sit beside an owned or trial copy of itself");
   });
 });
 
