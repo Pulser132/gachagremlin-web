@@ -43,7 +43,7 @@ export interface EndgameState {
   /** Plans the browser refused to store, by `uid:period`. */
   unsaved: Map<string, Plan>;
   /** The last removal from a Challenge team, until that Plan changes again. */
-  undo: { slot: string; key: string; before: Plan; message: string } | null;
+  undo: { planKey: string; key: string; before: Plan; message: string } | null;
   /** The browser refused to store the last Hand mark. */
   markFailed: boolean;
 }
@@ -181,6 +181,12 @@ function undoBar(message: string, key: string, onUndo: () => void): HTMLElement 
   return bar;
 }
 
+function unsavedAlert(what: string): HTMLElement {
+  const alert = el('p', 'endgame-unsaved import-error', `This browser couldn't save your ${what}.`);
+  alert.setAttribute('role', 'alert');
+  return alert;
+}
+
 function countsLine(plan: Plan, layout: Stage[] | undefined, conflicts: Map<string, string[]>): string {
   const total = [...conflicts.values()].reduce((n, why) => n + why.length, 0);
   const found = total ? `⚠ ${total} Conflict${total === 1 ? '' : 's'}` : 'No Conflicts';
@@ -235,12 +241,21 @@ export function renderEndgameView(
   const { record } = period;
 
   // A Plan the browser refused to store stays on screen until it is stored.
-  const slot = `${uid}:${period.number}`;
-  const unsaved = state.unsaved.get(slot);
-  const plan = uid ? (unsaved ?? loadPlan(uid, period.number)) : null;
+  const planKey = `${uid}:${period.number}`;
+  const unsaved = state.unsaved.get(planKey);
+  let plan = uid ? (unsaved ?? loadPlan(uid, period.number)) : null;
   const entries = rosterEntries(roster?.characters ?? null, record, uid ? loadMarks(uid) : {}, plan?.paths);
   const byKey = new Map(entries.map((e) => [e.key, e]));
   const entry = (key: string) => byKey.get(key) ?? unknownEntry(key);
+  // A Plan saved before Paths were kept gets them now, before an import can
+  // change them. Not an edit, so its time stays.
+  if (plan && !unsaved) {
+    const pinned = withPaths(plan, entries);
+    const { editedAt } = plan;
+    if (pinned !== plan && savePlan(uid!, pinned, () => editedAt)) plan = pinned;
+  }
+  // Undo goes once another account or period is shown.
+  if (state.undo && state.undo.planKey !== planKey) state.undo = null;
   // A pick-up belongs to the account it was made on.
   if (state.held && (state.held.uid !== uid || !plan?.team.includes(state.held.key))) state.held = null;
   const held = state.held?.key ?? null;
@@ -250,7 +265,7 @@ export function renderEndgameView(
       const removed = plan!.team.find((key) => !next.team.includes(key));
       state.undo = removed
         ? {
-            slot,
+            planKey,
             key: removed,
             before: plan!,
             message: removalMessage(entry(removed).name, stagesWith(plan!, removed, record?.stages)),
@@ -258,9 +273,9 @@ export function renderEndgameView(
         : null;
     }
     if (state.held && !next.team.includes(state.held.key)) state.held = null;
-    const fixed = withPaths(next, entries);
-    if (savePlan(uid!, fixed)) state.unsaved.delete(slot);
-    else state.unsaved.set(slot, fixed);
+    const pinned = withPaths(next, entries);
+    if (savePlan(uid!, pinned)) state.unsaved.delete(planKey);
+    else state.unsaved.set(planKey, pinned);
     onChange();
   };
   const hold = (key: string | null) => {
@@ -301,18 +316,10 @@ export function renderEndgameView(
     };
     const preview = record?.stages && record.confirmed?.stages ? null : PREVIEW;
     bar.appendChild(el('p', 'endgame-counts', countsLine(plan, record?.stages, found)));
-    if (unsaved) {
-      const alert = el('p', 'endgame-unsaved import-error', "This browser couldn't save your Plan.");
-      alert.setAttribute('role', 'alert');
-      bar.appendChild(alert);
-    }
-    if (state.markFailed) {
-      const alert = el('p', 'endgame-unsaved import-error', "This browser couldn't save your Hand mark.");
-      alert.setAttribute('role', 'alert');
-      bar.appendChild(alert);
-    }
+    if (unsaved) bar.appendChild(unsavedAlert('Plan'));
+    if (state.markFailed) bar.appendChild(unsavedAlert('Hand mark'));
     const { undo } = state;
-    if (undo?.slot === slot) bar.appendChild(undoBar(undo.message, undo.key, () => change(undo.before)));
+    if (undo) bar.appendChild(undoBar(undo.message, undo.key, () => change(undo.before)));
     tabs = paneTabs(state, plan, record?.stages, edit);
     const planTeam = teamPane(panes);
     const stages = stagesPane(panes, preview);

@@ -186,7 +186,8 @@ export function conflicts(
       why.push(assumed(banReason(entry, record), entry.paths.length > 1 || copy === 'borrowed'));
     }
     if ((copy === 'own' && !entry?.owned) || (copy === 'trial' && !entry?.trial)) {
-      why.push('Not owned, on trial or borrowed');
+      // Choosing "Your copy" can leave a character who is on trial here.
+      why.push(copy === 'own' && entry?.trial ? 'Your copy is not owned' : 'Not owned, on trial or borrowed');
     }
     if (at >= TEAM_SIZE) {
       // Assumed if it is only loans taking places that put them over.
@@ -194,7 +195,7 @@ export function conflicts(
       why.push(assumed(`Over the ${TEAM_SIZE}-character limit`, loan || ownBefore < TEAM_SIZE));
     }
     const used = uses(plan, key, record?.stages);
-    if (used > MAX_USES) why.push(assumed(`Used ${used} times (limit ${MAX_USES})`, loan));
+    if (used > MAX_USES) why.push(assumed(`Used ${used} times (limit ${MAX_USES})`, loan || (entry?.paths.length ?? 0) > 1));
     for (const id of played) {
       if (slotsOf(plan, id).filter((k) => k === key).length > 1) why.push(`Twice on stage ${id}`);
     }

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { PERIOD_RECORDS, type ShownPeriod } from '../src/data/endgame/periods.ts';
 import { loadPlan } from '../src/data/endgame/planStore.ts';
 import { loadMarks, saveRoster } from '../src/data/endgame/rosterStore.ts';
+import { deleteAccount } from '../src/data/wishes/store.ts';
 import { createEndgameState, redrawKeepingFocus, renderEndgameView, type EndgameState } from '../src/ui/endgameView.ts';
 
 const UID = '600000001';
@@ -138,6 +139,15 @@ describe('choosing a Path', () => {
     expect(teamTile('Trailblazer').getAttribute('aria-label')).toContain('Destruction');
   });
 
+  it('is saved for a Plan made before Paths were kept, without counting as an edit', () => {
+    localStorage.setItem(
+      `gachagremlin:plans:hsr:${UID}`,
+      JSON.stringify({ 1: { period: 1, editedAt: 7, team: ['march7th'] } }),
+    );
+    mount();
+    expect(plan()).toMatchObject({ editedAt: 7, paths: { march7th: 'Preservation' } });
+  });
+
   it('is offered for them only', () => {
     mount();
     hold('Kafka');
@@ -178,6 +188,17 @@ describe('removal and Undo', () => {
     rosterTile('Kafka').click();
     rosterTile('Kafka').click();
     rosterTile('Welt').click();
+    expect($('.endgame-undo')).toBeNull();
+  });
+
+  it('is gone when a deleted account is added again', () => {
+    mount();
+    rosterTile('Kafka').click();
+    rosterTile('Kafka').click();
+    deleteAccount('hsr', UID);
+    mount();
+    saveRoster(UID, [character(1005)]);
+    mount();
     expect($('.endgame-undo')).toBeNull();
   });
 

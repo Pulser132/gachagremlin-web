@@ -109,7 +109,7 @@ describe('copies', () => {
     expect(found(plan, [Number(PHAINON)]).size).toBe(0);
     expect(found(setCopy(plan, PHAINON, 'trial'), [Number(PHAINON)]).size).toBe(0);
     expect(found(plan).size).toBe(0); // unowned: the trial copy
-    expect(found(setCopy(plan, PHAINON, 'own')).get(PHAINON)).toEqual(['Not owned, on trial or borrowed']);
+    expect(found(setCopy(team(KAFKA), KAFKA, 'own')).get(KAFKA)).toEqual(['Not owned, on trial or borrowed']);
   });
 
   it('lets anyone be borrowed, owned or not, but only one', () => {
@@ -130,6 +130,16 @@ describe('copies', () => {
     let thrice = setCopy(team(KAFKA), KAFKA, 'borrowed');
     for (const stage of ['1', '2', '3']) thrice = place(thrice, KAFKA, stage, 0);
     expect(found(thrice).get(KAFKA)).toEqual(['Used 3 times (limit 2) (assumed rule)']);
+  });
+
+  it('counts a third use by Trailblazer or March 7th as resting on an assumption', () => {
+    let plan = team('march7th');
+    for (const stage of ['1', '2', '3']) plan = place(plan, 'march7th', stage, 0);
+    expect(found(plan, [1001]).get('march7th')).toEqual(['Used 3 times (limit 2) (assumed rule)']);
+  });
+
+  it('does not say a trial character is not on trial when their chosen copy is missing', () => {
+    expect(found(setCopy(team(PHAINON), PHAINON, 'own')).get(PHAINON)).toEqual(['Your copy is not owned']);
   });
 
   it('flags being over 24 as assumed only when a loan is what tips it', () => {

@@ -64,7 +64,7 @@ export const PERIOD_RECORDS: PeriodRecord[] = [
  * hand once it is confirmed. */
 export const ASSUMED_RULES: string[] = [
   'Trial and borrowed characters take places in the 24 and have two uses each. Both are optional.',
-  'Trailblazer and March 7th are each one character with one Path for the whole Plan. Bans apply to the chosen Path.',
+  'Trailblazer and March 7th are each one character (one place, two uses) with one Path for the whole Plan. Bans apply to the chosen Path.',
   'A trial character you own appears once, as your copy or the trial copy, never both.',
   "Any one character can be marked borrowed, owned or not. It can't sit beside an owned or trial copy of itself, and bans still apply.",
 ];
