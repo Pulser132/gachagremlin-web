@@ -2056,22 +2056,114 @@ select {
   margin-left: auto;
 }
 
-/* Endgame: Roster beside the stages, stacked on a narrow screen. */
+/* Endgame: Roster, Challenge team and Stages side by side; one at a time with
+   bottom tabs on a narrow screen. */
 #app:has(.endgame) {
   max-width: 1440px;
 }
 
+/* A page wider than the screen would push the bottom tabs off it. */
+#app:has(.endgame) .view-tabs {
+  flex-wrap: wrap;
+}
+
 .endgame-edit {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.15fr);
   gap: 1rem;
   align-items: start;
 }
 
+.endgame-edit.unplanned {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* Each pane scrolls on its own, so a character and a slot can both be on screen. */
+.endgame-pane {
+  max-height: 80vh;
+  overflow-y: auto;
+  padding: 3px;
+}
+
+.endgame-tabs {
+  display: none;
+}
+
 @media (max-width: 900px) {
-  .endgame-edit {
+  .endgame-edit,
+  .endgame-edit.unplanned {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  .endgame-pane {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .endgame-edit:not(.unplanned)[data-pane='roster'] > :not(.endgame-roster),
+  .endgame-edit:not(.unplanned)[data-pane='team'] > :not(.endgame-team),
+  .endgame-edit:not(.unplanned)[data-pane='stages'] > :not(.endgame-stages) {
+    display: none;
+  }
+
+  .endgame:has(.endgame-tabs:not([hidden])) {
+    padding-bottom: 4rem;
+  }
+
+  .endgame-tabs {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 30;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.35rem;
+    padding: 0.5rem;
+    background: var(--surface-raised);
+    border-top: 1px solid var(--border);
+  }
+}
+
+.endgame-planbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1.25rem;
+}
+
+.endgame-planbar p {
+  margin: 0;
+}
+
+.endgame-counts {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+}
+
+.endgame-team h2,
+.endgame-stages h2 {
+  font-family: var(--font-display);
+  margin-top: 0;
+}
+
+.endgame-hint {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+/* Stays in view while the pane under it scrolls to the slot wanted. */
+.endgame-holding {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.5rem;
+  padding: 0.4rem 0.6rem;
+  background: var(--surface-raised);
+  border: 1px solid var(--accent);
+  border-radius: var(--card-radius);
 }
 
 .endgame-roster h2,
@@ -2228,4 +2320,74 @@ select {
 .roster-uid {
   display: block;
   margin-bottom: 0.6rem;
+}
+
+button.endgame-tile {
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.endgame-tile[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--surface-raised);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.endgame-tile.conflict {
+  border: 2px solid var(--pity-late);
+}
+
+.endgame-pips {
+  font-size: 0.7rem;
+  letter-spacing: 1px;
+  color: var(--accent-icon);
+}
+
+.endgame-pips.over,
+.endgame-conflict {
+  color: var(--pity-late);
+  font-weight: 700;
+}
+
+.endgame-conflict {
+  font-size: 0.65rem;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.endgame-empty {
+  min-height: 80px;
+  border: 1px dashed var(--border);
+  border-radius: var(--card-radius);
+}
+
+.endgame-slots {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.35rem;
+  width: 100%;
+}
+
+.endgame-slot {
+  min-height: 80px;
+  font: inherit;
+  font-size: 1.2rem;
+  color: var(--text-muted);
+  background: none;
+  border: 2px dashed var(--border);
+  border-radius: var(--card-radius);
+  cursor: pointer;
+}
+
+.endgame-slots .endgame-face {
+  width: 44px;
+  height: 44px;
+}
+
+.endgame-slots .endgame-name {
+  width: 100%;
+  text-align: center;
 }

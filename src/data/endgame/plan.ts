@@ -1,0 +1,152 @@
+/**
+ * One account's Plan for one Challenge period, and the rules it is checked
+ * against. Every change returns a new Plan and nothing is ever refused: a
+ * broken rule shows as a Conflict. Terms are as in CONTEXT.md.
+ */
+import { DEFAULT_STAGES, type PeriodRecord, type Stage } from './periods.ts';
+import type { RosterEntry } from './roster.ts';
+
+export const TEAM_SIZE = 24;
+export const STAGE_SIZE = 4;
+const MAX_USES = 2;
+
+/** Which copy of a character is used, where the player has said. */
+export type Copy = 'own' | 'trial' | 'borrowed';
+
+/** A stage's four places. */
+export type Slots = (string | null)[];
+
+export interface Plan {
+  period: number;
+  editedAt: number;
+  /** Character keys (`RosterEntry.key`), in the order picked. */
+  team: string[];
+  copies: Partial<Record<string, Copy>>;
+  /** By stage id. A stage nobody has been placed on may be missing. */
+  stages: Record<string, Slots>;
+  /** Chosen side per choice stage, e.g. { "7": "7B" }. */
+  sides: Record<string, string>;
+}
+
+export function emptyPlan(period: number): Plan {
+  return { period, editedAt: 0, team: [], copies: {}, stages: {}, sides: {} };
+}
+
+/** A layout's stages by number, so that a choice stage's sides stay together. */
+export function stagesByNumber(layout: readonly Stage[] = DEFAULT_STAGES): Map<string, Stage[]> {
+  const byNumber = new Map<string, Stage[]>();
+  for (const stage of layout) {
+    const number = String(parseInt(stage.id, 10));
+    byNumber.set(number, [...(byNumber.get(number) ?? []), stage]);
+  }
+  return byNumber;
+}
+
+export function chosenSide(plan: Plan, number: string, sides: Stage[]): Stage {
+  return sides.find((s) => s.id === plan.sides[number]) ?? sides[0];
+}
+
+/** The stage ids that are played: one side of each choice stage. */
+function playedStages(plan: Plan, layout?: readonly Stage[]): string[] {
+  return [...stagesByNumber(layout)].map(([number, sides]) => chosenSide(plan, number, sides).id);
+}
+
+export function slotsOf(plan: Plan, stageId: string): Slots {
+  return plan.stages[stageId] ?? Array<string | null>(STAGE_SIZE).fill(null);
+}
+
+export function addToTeam(plan: Plan, key: string): Plan {
+  return plan.team.includes(key) ? plan : { ...plan, team: [...plan.team, key] };
+}
+
+/** Also clears them from every stage, played or not. */
+export function removeFromTeam(plan: Plan, key: string): Plan {
+  const stages = Object.fromEntries(
+    Object.entries(plan.stages).map(([id, slots]) => [id, slots.map((k) => (k === key ? null : k))]),
+  );
+  const copies = { ...plan.copies };
+  delete copies[key];
+  return { ...plan, team: plan.team.filter((k) => k !== key), copies, stages };
+}
+
+function setSlot(plan: Plan, stageId: string, index: number, key: string | null): Plan {
+  const slots = slotsOf(plan, stageId).map((k, i) => (i === index ? key : k));
+  return { ...plan, stages: { ...plan.stages, [stageId]: slots } };
+}
+
+export function place(plan: Plan, key: string, stageId: string, index: number): Plan {
+  return setSlot(addToTeam(plan, key), stageId, index, key);
+}
+
+export function clearSlot(plan: Plan, stageId: string, index: number): Plan {
+  return setSlot(plan, stageId, index, null);
+}
+
+export interface SlotRef {
+  stage: string;
+  index: number;
+}
+
+/** Moves one slot's character to another, swapping with anyone already there. */
+export function moveSlot(plan: Plan, from: SlotRef, to: SlotRef): Plan {
+  const moving = slotsOf(plan, from.stage)[from.index];
+  const displaced = slotsOf(plan, to.stage)[to.index];
+  return setSlot(setSlot(plan, from.stage, from.index, displaced), to.stage, to.index, moving);
+}
+
+export function chooseSide(plan: Plan, number: string, side: string): Plan {
+  return { ...plan, sides: { ...plan.sides, [number]: side } };
+}
+
+export function uses(plan: Plan, key: string, layout?: readonly Stage[]): number {
+  return playedStages(plan, layout)
+    .flatMap((id) => slotsOf(plan, id))
+    .filter((k) => k === key).length;
+}
+
+export function filledSlots(plan: Plan, layout?: readonly Stage[]): number {
+  return playedStages(plan, layout)
+    .flatMap((id) => slotsOf(plan, id))
+    .filter(Boolean).length;
+}
+
+export function copyOf(plan: Plan, key: string, entry: RosterEntry | undefined): Copy {
+  return plan.copies[key] ?? (!entry?.owned && entry?.trial ? 'trial' : 'own');
+}
+
+function banReason(entry: RosterEntry, record: PeriodRecord | null): string {
+  const byPath = !!entry.path && !!record?.bannedPaths?.includes(entry.path);
+  return `${byPath ? entry.path : entry.element} is banned`;
+}
+
+/** Why each team character breaks a rule; a character with no reason is left
+ * out. A plan that is merely unfinished has none. */
+export function conflicts(
+  plan: Plan,
+  record: PeriodRecord | null,
+  entries: readonly RosterEntry[],
+): Map<string, string[]> {
+  const byKey = new Map(entries.map((e) => [e.key, e]));
+  const played = playedStages(plan, record?.stages);
+  const borrowed = plan.team.filter((key) => copyOf(plan, key, byKey.get(key)) === 'borrowed');
+  const found = new Map<string, string[]>();
+
+  plan.team.forEach((key, at) => {
+    const entry = byKey.get(key);
+    const copy = copyOf(plan, key, entry);
+    const why: string[] = [];
+    if (entry?.banned) why.push(banReason(entry, record));
+    if ((copy === 'own' && !entry?.owned) || (copy === 'trial' && !entry?.trial)) {
+      why.push('Not owned, on trial or borrowed');
+    }
+    if (at >= TEAM_SIZE) why.push(`Over the ${TEAM_SIZE}-character limit`);
+    const used = uses(plan, key, record?.stages);
+    if (used > MAX_USES) why.push(`Used ${used} times (limit ${MAX_USES})`);
+    for (const id of played) {
+      if (slotsOf(plan, id).filter((k) => k === key).length > 1) why.push(`Twice on stage ${id}`);
+    }
+    if (borrowed.indexOf(key) > 0) why.push('Only one borrowed character');
+    if (why.length) found.set(key, why);
+  });
+  return found;
+}

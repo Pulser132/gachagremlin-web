@@ -10,7 +10,10 @@ function shown(record: PeriodRecord | null, extra: Partial<ShownPeriod> = {}): S
 }
 
 function mount(period: ShownPeriod, state: EndgameState = createEndgameState()): HTMLElement {
-  const view = renderEndgameView(period, 'America', state);
+  // Redraws in place after a change, as the app does.
+  const view = renderEndgameView(period, 'America', state, () => {
+    view.replaceChildren(...renderEndgameView(period, 'America', state).childNodes);
+  });
   document.body.replaceChildren(view);
   return view;
 }

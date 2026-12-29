@@ -6,6 +6,7 @@
  * the uid the UI currently shows — v1 supports one visible account per game
  * (see plan decision 9); switching accounts is a stretch goal.
  */
+import { deletePlans } from '../endgame/planStore.ts';
 import { clearRoster } from '../endgame/rosterStore.ts';
 import { dedupeCrossSource } from './dedupe.ts';
 import type { GameKey, WishAccount, WishItem, WishPayload } from '../../types.ts';
@@ -156,7 +157,7 @@ export function setNickname(game: GameKey, uid: string, nickname: string, now: (
 }
 
 /**
- * Deletes one account's stored history, and a Star Rail account's Roster. If it was the active account, the
+ * Deletes one account's stored history, and a Star Rail account's Roster and Plans. If it was the active account, the
  * pointer is moved to another remaining account (or removed when none are
  * left) so the UI never points at a deleted uid.
  */
@@ -166,7 +167,10 @@ export function deleteAccount(game: GameKey, uid: string): void {
   } catch {
     // storage unavailable — nothing persisted to remove
   }
-  if (game === 'hsr') clearRoster(uid);
+  if (game === 'hsr') {
+    clearRoster(uid);
+    deletePlans(uid);
+  }
   if (readActiveUid(game) !== uid) return;
   const remaining = listAccounts(game);
   try {

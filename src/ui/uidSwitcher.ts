@@ -6,6 +6,7 @@
  * `deleteAccount` in src/data/wishes/store.ts.
  */
 import { scheduleSync } from '../data/cloud/sync.ts';
+import { hasPlans } from '../data/endgame/planStore.ts';
 import { loadRoster } from '../data/endgame/rosterStore.ts';
 import { GAME_BANNER_CONFIGS } from '../data/wishes/banners.ts';
 import { deleteAccount, getActiveUid, listAccounts, loadAccount, setActiveUid, setNickname } from '../data/wishes/store.ts';
@@ -65,10 +66,12 @@ function openDeleteDialog(game: GameKey, uid: string, nickname: string | undefin
   const itemLabel = GAME_BANNER_CONFIGS[game].itemLabel.toLowerCase();
 
   const hasRoster = game === 'hsr' && loadRoster(uid) !== null;
-  // A roster-only account has no pulls to speak of.
-  const roster = hasRoster && !account?.updatedAt;
-  const what = roster ? 'the Roster' : `all ${count} imported ${itemLabel}${hasRoster ? ' and its Roster' : ''}`;
-  const confirmWhat = roster ? 'the Roster' : `all ${itemLabel}${hasRoster ? ' and the Roster' : ''}`;
+  const plans = game === 'hsr' && hasPlans(uid);
+  const planned = [hasRoster && 'Roster', plans && 'Plans'].filter(Boolean).join(' and ');
+  // A planner-only account has no pulls to speak of.
+  const planner = !!planned && !account?.updatedAt;
+  const what = planner ? `the ${planned}` : `all ${count} imported ${itemLabel}${planned ? ` and its ${planned}` : ''}`;
+  const confirmWhat = planner ? `the ${planned}` : `all ${itemLabel}${planned ? ` and the ${planned}` : ''}`;
 
   openDialog('uid-dialog', (dialog) => {
     dialog.appendChild(el('h2', { text: 'Remove account' }));
@@ -81,7 +84,7 @@ function openDeleteDialog(game: GameKey, uid: string, nickname: string | undefin
     dialog.appendChild(
       el('p', {
         className: 'uid-dialog-sub',
-        text: `Export a backup first if you might want this data back and haven’t synced it elsewhere.${hasRoster ? ' A backup doesn’t include the Roster yet: re-import it from HoYoLAB.' : ''}`,
+        text: `Export a backup first if you might want this data back and haven’t synced it elsewhere.${hasRoster ? ' A backup doesn’t include the Roster yet: re-import it from HoYoLAB.' : ''}${plans ? ' A backup doesn’t include Plans yet.' : ''}`,
       }),
     );
 

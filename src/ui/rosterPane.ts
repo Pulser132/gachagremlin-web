@@ -3,11 +3,10 @@
  * filters, and a tile per character.
  */
 import { CHARACTERS } from '../data/endgame/characters.ts';
-import type { PeriodRecord } from '../data/endgame/periods.ts';
-import { filterRoster, rosterEntries, type RosterEntry, type RosterFilters } from '../data/endgame/roster.ts';
+import { filterRoster, type RosterEntry, type RosterFilters } from '../data/endgame/roster.ts';
 import { clearRoster, type Roster } from '../data/endgame/rosterStore.ts';
-import { portraitUrl } from '../data/wishes/portraits/resolve.ts';
 import { button, characterCount, el, openDialog } from './dom.ts';
+import { characterTile, draggable } from './endgameTile.ts';
 import { openRosterImportDialog } from './rosterImportDialog.ts';
 import { renderUidSwitcher } from './uidSwitcher.ts';
 
@@ -21,66 +20,6 @@ const SHOW: [RosterFilters['show'], string][] = [
   ['usable', 'Usable now'],
   ['banned', 'Banned'],
 ];
-
-const ROLES = [
-  { key: 'trial', mark: 'T', title: 'Trial character', label: 'trial character' },
-  { key: 'fortune', mark: '★', title: 'Fortune Sailmate', label: 'Fortune Sailmate' },
-  { key: 'fairwind', mark: '≋', title: 'Fairwind Sailmate', label: 'Fairwind Sailmate' },
-] as const;
-
-function initials(name: string): string {
-  return name.split(/[\s•()]+/).filter(Boolean).map((word) => word[0]).slice(0, 2).join('');
-}
-
-/** Initials, covered by the portrait when the site has one that loads. */
-function face(entry: RosterEntry): HTMLElement {
-  const box = el('span', 'endgame-face');
-  box.appendChild(el('span', '', initials(entry.name)));
-  const url =
-    entry.portrait &&
-    portraitUrl(
-      { id: '', bannerType: '', time: '', name: entry.portrait, itemType: 'Character', rank: String(entry.rarity) },
-      'hsr',
-    );
-  if (url) {
-    const img = el('img');
-    img.alt = '';
-    img.loading = 'lazy';
-    img.referrerPolicy = 'no-referrer';
-    img.addEventListener('error', () => img.remove());
-    img.src = url;
-    box.appendChild(img);
-  }
-  return box;
-}
-
-function tile(entry: RosterEntry): HTMLElement {
-  const node = el('div', `endgame-tile rarity-${entry.rarity}`);
-  node.classList.toggle('faded', !entry.owned);
-  node.classList.toggle('banned', entry.banned);
-  const roles = ROLES.filter(({ key }) => entry[key]);
-  const label = [
-    entry.name,
-    entry.path ?? 'Path unknown',
-    entry.element ?? 'element unknown',
-    entry.banned && 'banned',
-    entry.owned ? 'owned' : 'not owned',
-    ...roles.map((role) => role.label),
-  ].filter(Boolean).join(', ');
-  node.setAttribute('role', 'img');
-  node.setAttribute('aria-label', label);
-  node.title = label;
-
-  const badges = el('span', 'endgame-badges');
-  for (const { key, mark, title } of roles) {
-    const badge = el('b', `endgame-badge ${key}`, mark);
-    badge.title = title;
-    badges.appendChild(badge);
-  }
-  node.append(face(entry), badges, el('span', 'endgame-name', entry.name));
-  if (entry.banned) node.appendChild(el('span', 'endgame-ban', 'Banned'));
-  return node;
-}
 
 function openClearDialog(uid: string, onChange: () => void): void {
   openDialog('uid-dialog', (dialog) => {
@@ -130,19 +69,25 @@ function select(label: string, all: string, values: string[], chosen: string, on
   return node;
 }
 
-/** `uid` is null with no account. `filters` is updated in place. */
+/** Picking the Challenge team from the Roster. */
+export interface TeamPick {
+  has: (key: string) => boolean;
+  toggle: (key: string) => void;
+}
+
+/** `uid` and `team` are null with no account. `filters` is updated in place. */
 export function renderRosterPane(
   uid: string | null,
   roster: Roster | null,
-  record: PeriodRecord | null,
+  entries: RosterEntry[],
   filters: RosterFilters,
+  team: TeamPick | null,
   onChange: () => void,
 ): HTMLElement {
-  const pane = el('section', 'endgame-roster');
+  const pane = el('section', 'endgame-pane endgame-roster');
   pane.appendChild(el('h2', '', 'Roster'));
   if (uid) pane.appendChild(accountBar(uid, roster, onChange));
 
-  const entries = rosterEntries(roster?.characters ?? null, record);
   const grid = el('ul', 'endgame-grid');
   const none = el('p', 'endgame-roster-none empty', 'No characters match these filters.');
   const show = SHOW.map(([value, label]) =>
@@ -158,7 +103,14 @@ export function renderRosterPane(
     grid.replaceChildren(
       ...matching.map((entry) => {
         const item = el('li');
-        item.appendChild(tile(entry));
+        const tile = characterTile(
+          entry,
+          team
+            ? { onPress: () => team.toggle(entry.key), pressed: team.has(entry.key), focus: `roster:${entry.key}` }
+            : {},
+        );
+        if (team) draggable(tile, { key: entry.key });
+        item.appendChild(tile);
         return item;
       }),
     );
