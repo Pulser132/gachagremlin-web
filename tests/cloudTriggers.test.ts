@@ -158,14 +158,14 @@ describe('Endgame', () => {
     expect(scheduleSync.mock.calls).toEqual([['merge']]);
   });
 
-  it('clearing a Roster schedules push-only', () => {
+  it('clearing a Roster schedules a merge, so other changes on Drive survive', () => {
     importRoster();
     scheduleSync.mockClear();
 
     button('Clear').click();
     button('Clear Roster').click();
 
-    expect(scheduleSync.mock.calls).toEqual([['push-only']]);
+    expect(scheduleSync.mock.calls).toEqual([['merge']]);
   });
 
   it('marking and unmarking by hand schedules nothing', () => {

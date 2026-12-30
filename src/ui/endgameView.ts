@@ -42,8 +42,8 @@ export interface EndgameState {
   pane: 'roster' | 'team' | 'stages';
   /** Plans the browser refused to store, by `uid:period`. */
   unsaved: Map<string, Plan>;
-  /** The last removal from a Challenge team, until that Plan changes again. */
-  /** `editedAt` is the edit being undone, so a later one from a sync drops it. */
+  /** The last removal from a Challenge team, until that Plan changes again.
+   * `editedAt` is that edit, so a later one from a sync drops it. */
   undo: { planKey: string; key: string; before: Plan; message: string; editedAt: number } | null;
   /** The browser refused to store the last Hand mark. */
   markFailed: boolean;

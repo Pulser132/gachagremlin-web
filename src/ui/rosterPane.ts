@@ -32,8 +32,8 @@ function openClearDialog(uid: string, onChange: () => void): void {
         clearRoster(uid);
         dialog.close();
         onChange();
-        // Pulling first would merge the Roster straight back in.
-        scheduleSync('push-only');
+        // The clear is timestamped, so pulling first doesn't undo it.
+        scheduleSync('merge');
       }),
     );
     dialog.append(

@@ -14,7 +14,7 @@
  *
  * Restore MERGES rather than overwrites (unioning pulls via the same dedupe as
  * import), so pulling in an older backup can never drop pulls made since. For
- * the Endgame data, the newer import of a Roster wins whole, the latest mark or
+ * the Endgame data, the newer import or clear of a Roster wins whole, the latest mark or
  * unmark wins for each character, and the latest edit wins for a whole Plan.
  * Shared rosters belong to no account and are never included.
  * The re-fetchable wiki events cache (`gachagremlin:events:*`) is excluded.
@@ -31,7 +31,7 @@ import {
 } from './eventPrefs.ts';
 import type { Plan } from './endgame/plan.ts';
 import { loadPlans, restorePlans } from './endgame/planStore.ts';
-import { loadMarks, loadRoster, restoreMarks, restoreRoster, type HandMarks, type Roster } from './endgame/rosterStore.ts';
+import { loadMarks, loadStoredRoster, restoreMarks, restoreRoster, type HandMarks, type Roster } from './endgame/rosterStore.ts';
 import { GAME_KEYS } from './wiki/games.ts';
 import { listReminders, setReminders } from './reminders.ts';
 import { getActiveUid, listAccounts, loadAccount, restoreAccount, setActiveUid } from './wishes/store.ts';
@@ -87,7 +87,7 @@ function exportEndgame(uids: string[]): Record<string, EndgameBackup> {
   const endgame: Record<string, EndgameBackup> = {};
   for (const uid of uids) {
     const data: EndgameBackup = {};
-    const roster = loadRoster(uid);
+    const roster = loadStoredRoster(uid);
     const marks = loadMarks(uid);
     const plans = loadPlans(uid);
     if (roster) data.roster = roster;

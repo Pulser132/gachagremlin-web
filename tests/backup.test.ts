@@ -419,6 +419,30 @@ describe('Endgame data', () => {
     expect(loadMarks(UID).a).toEqual({ owned: false, at: 200 });
   });
 
+  it('keeps a cleared Roster cleared until a later import', () => {
+    saveRoster(UID, [character(1102, 'Seele')], at(100));
+    const before = exportAll();
+    clearRoster(UID, at(200));
+
+    importBackup(before);
+    expect(loadRoster(UID)).toBeNull();
+
+    importBackup(otherDevice(() => saveRoster(UID, [character(1005, 'Kafka')], at(300))));
+    expect(loadRoster(UID)?.characters.map((c) => c.name)).toEqual(['Kafka']);
+  });
+
+  it('carries a clear to a device holding the older import', () => {
+    const cleared = otherDevice(() => {
+      saveRoster(UID, [], at(1));
+      clearRoster(UID, at(200));
+    });
+    saveRoster(UID, [character(1102, 'Seele')], at(100));
+
+    importBackup(cleared);
+
+    expect(loadRoster(UID)).toBeNull();
+  });
+
   it('takes the latest edit of a whole Plan, per period', () => {
     const file = otherDevice(() => {
       saveRoster(UID, [], at(1));

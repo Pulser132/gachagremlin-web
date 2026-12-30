@@ -137,7 +137,7 @@ auto-detect): `iex "& { $(irm <script-url>) } '' '100000001'"`.
 "Export all data" writes every account, nickname, reminder, preference, Roster, Hand mark and Plan to a single
 `gachagremlin-backup.json` file. "Import backup" merges it back in — never overwriting: pulls are
 unioned and de-duplicated, so restoring an older backup can't lose newer history. For Endgame data the
-newer Roster import wins whole, the latest mark or unmark wins for each character, and the latest edit
+newer Roster import or clear wins whole, the latest mark or unmark wins for each character, and the latest edit
 wins for a whole Plan. This is the guard
 against a cleared browser cache, and deliberately the same payload cloud save moves.
 

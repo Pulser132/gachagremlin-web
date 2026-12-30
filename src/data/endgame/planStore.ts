@@ -44,8 +44,11 @@ export function hasPlans(uid: string): boolean {
 
 /** False if the browser couldn't store it. */
 export function savePlan(uid: string, plan: Plan, now: () => number = Date.now): boolean {
+  return writePlans(uid, { ...loadPlans(uid), [plan.period]: { ...plan, editedAt: now() } });
+}
+
+function writePlans(uid: string, plans: Record<number, Plan>): boolean {
   try {
-    const plans = { ...loadPlans(uid), [plan.period]: { ...plan, editedAt: now() } };
     localStorage.setItem(plansKey(uid), JSON.stringify(plans));
     return true;
   } catch {
@@ -67,13 +70,7 @@ export function restorePlans(uid: string, incoming: unknown): boolean {
     plans[number] = plan;
     changed = true;
   }
-  if (!changed) return true;
-  try {
-    localStorage.setItem(plansKey(uid), JSON.stringify(plans));
-    return true;
-  } catch {
-    return false;
-  }
+  return !changed || writePlans(uid, plans);
 }
 
 export function deletePlans(uid: string): void {
