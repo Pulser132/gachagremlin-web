@@ -90,7 +90,7 @@ describe('Unused Light Cones', () => {
     ]);
   });
 
-  it("leaves a banned team character out of the takers, and doesn't guess a loan's Light Cone", () => {
+  it("leaves a Banned character out of the takers, and doesn't guess a loan's Light Cone", () => {
     const plan = { ...team('1206', '1005', '1004'), copies: { '1005': 'borrowed' as const } };
     const { groups } = found([character(1002, cone(20000)), character(1206), character(1005, cone(23004))], plan);
     expect(groups[0].takers).toEqual([]);
@@ -147,7 +147,7 @@ describe('the Unused Light Cones section', () => {
     expect(lines()).toEqual([
       'The Hunt',
       'Arrows · 3★ · S5 · Lv. 60 · on Sushang',
-      'No one in the Challenge team is The Hunt.',
+      'No usable character in the Challenge team is The Hunt.',
       'Path unknown',
       'Mystery · 4★ · S1 · Lv. 1 · on Dan Heng',
     ]);

@@ -19,7 +19,7 @@ function groupNodes({ path, cones, takers }: ConeGroup): HTMLElement[] {
   ];
   // With no Path there is no telling who could take one.
   if (!path) return nodes;
-  if (!takers.length) return [...nodes, el('p', 'endgame-hint', `No one in the Challenge team is ${path}.`)];
+  if (!takers.length) return [...nodes, el('p', 'endgame-hint', `No usable character in the Challenge team is ${path}.`)];
   return [
     ...nodes,
     el('p', 'endgame-hint', 'In the Challenge team:'),

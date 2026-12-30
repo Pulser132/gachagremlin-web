@@ -45,8 +45,8 @@ as owned by hand, and removal with Undo. Hand marks are kept apart from the impo
 survive a new one.
 
 **Unused Light Cones**, under the Challenge team, lists the Light Cones equipped on
-characters the period bans, grouped by the Light Cone's Path, with the team members
-who could take them.
+characters the period bans, grouped by the Light Cone's Path, with the Challenge team
+characters who could take them.
 
 ## Wish tracker
 

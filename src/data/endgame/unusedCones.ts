@@ -35,21 +35,21 @@ export interface UnusedCones {
 
 const LOANS: Record<Exclude<Copy, 'own'>, string> = { trial: 'trial copy', borrowed: 'borrowed' };
 
-const listed = (id: number) => LIGHT_CONES.find((c) => c.id === id);
+const listedCone = (id: number) => LIGHT_CONES.find((c) => c.id === id);
 
-const coneName = ({ id, name }: RosterLightCone) => listed(id)?.name ?? name;
+const coneName = ({ id, name }: RosterLightCone) => listedCone(id)?.name ?? name;
 
 /** The list's values take over from the import's once it has the character. */
 const formOf = (id: number) => CHARACTERS.find((c) => c.id === id);
 
-/** What a team character brings, as far as the Roster says. */
+/** What a Challenge team character brings, as far as the Roster says. */
 function holds(entry: RosterEntry, copy: Copy, imported: readonly RosterCharacter[]): string {
   if (copy !== 'own') return LOANS[copy];
   if (!entry.owned) return 'not owned';
   // The import has one Path of Trailblazer and March 7th; the others' are unknown.
-  const own = imported.find((c) => keyOf(c.id) === entry.key && (formOf(c.id) ?? c).path === entry.path);
-  if (!own) return 'Light Cone unknown';
-  const cone = own.lightCone;
+  const match = imported.find((c) => keyOf(c.id) === entry.key && (formOf(c.id) ?? c).path === entry.path);
+  if (!match) return 'Light Cone unknown';
+  const cone = match.lightCone;
   return cone ? `${coneName(cone)} S${cone.superimposition}, Lv. ${cone.level}` : 'nothing equipped';
 }
 
@@ -62,14 +62,15 @@ export function unusedLightCones(
 ): UnusedCones {
   // Without the Plan's Paths, so that the list doesn't depend on them.
   const owned = rosterEntries(imported, record, marks);
-  const fairwind = (id: number) => !!record?.fairwind?.includes(id);
+  // Fairwind goes by character, whichever of their ids the record names.
+  const fairwind = new Set(owned.filter((e) => e.fairwind).map((e) => e.key));
 
   const found = new Map<Path | null, UnusedCone[]>();
   for (const character of imported ?? []) {
     const { id, lightCone } = character;
     const form = formOf(id);
-    if (!lightCone || fairwind(id) || !matchesBans(form ?? character, record)) continue;
-    const cone = listed(lightCone.id);
+    if (!lightCone || fairwind.has(keyOf(id)) || !matchesBans(form ?? character, record)) continue;
+    const cone = listedCone(lightCone.id);
     const path = cone?.path ?? null;
     found.set(path, [
       ...(found.get(path) ?? []),
