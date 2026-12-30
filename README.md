@@ -44,6 +44,10 @@ settle says "(assumed rule)". Picking up a team character offers which copy to u
 as owned by hand, and removal with Undo. Hand marks are kept apart from the import and
 survive a new one.
 
+**Unused Light Cones**, under the Challenge team, lists the Light Cones equipped on
+characters the period bans, grouped by the Light Cone's Path, with the team members
+who could take them.
+
 ## Wish tracker
 
 The **Wishes** tab (next to Events) tracks pity, 50/50 status, and full pull history for

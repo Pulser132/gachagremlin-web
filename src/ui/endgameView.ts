@@ -19,6 +19,7 @@ import { loadPlan, savePlan } from '../data/endgame/planStore.ts';
 import { rosterEntries, type RosterEntry, type RosterFilters } from '../data/endgame/roster.ts';
 import { isUid, UID_HINT } from '../data/endgame/rosterImport.ts';
 import { loadMarks, loadRoster, setMark } from '../data/endgame/rosterStore.ts';
+import { unusedLightCones } from '../data/endgame/unusedCones.ts';
 import { ensureAccount, getActiveAccount } from '../data/wishes/store.ts';
 import type { Region } from '../types.ts';
 import { button, el, fieldset, radio } from './dom.ts';
@@ -26,6 +27,7 @@ import { formatAbsolute } from './format.ts';
 import { openRosterImportDialog } from './rosterImportDialog.ts';
 import { stagesPane, teamPane } from './planPanes.ts';
 import { createRosterFilters, renderRosterPane, type TeamPick } from './rosterPane.ts';
+import { unusedConesPanel } from './unusedConesPanel.ts';
 
 const PREVIEW = 'Preview, may change';
 const DIFFICULTIES = [1, 2, 3, 4];
@@ -47,12 +49,14 @@ export interface EndgameState {
   undo: { planKey: string; key: string; before: Plan; message: string; editedAt: number } | null;
   /** The browser refused to store the last Hand mark. */
   markFailed: boolean;
+  /** Unused Light Cones is open. */
+  conesOpen: boolean;
 }
 
 export function createEndgameState(): EndgameState {
   return {
     difficulty: PLANNED_DIFFICULTY, filters: createRosterFilters(), held: null, pane: 'roster',
-    unsaved: new Map(), undo: null, markFailed: false,
+    unsaved: new Map(), undo: null, markFailed: false, conesOpen: false,
   };
 }
 
@@ -245,7 +249,8 @@ export function renderEndgameView(
   const planKey = `${uid}:${period.number}`;
   const unsaved = state.unsaved.get(planKey);
   let plan = uid ? (unsaved ?? loadPlan(uid, period.number)) : null;
-  const entries = rosterEntries(roster?.characters ?? null, record, uid ? loadMarks(uid) : {}, plan?.paths);
+  const marks = uid ? loadMarks(uid) : {};
+  const entries = rosterEntries(roster?.characters ?? null, record, marks, plan?.paths);
   const byKey = new Map(entries.map((e) => [e.key, e]));
   const entry = (key: string) => byKey.get(key) ?? unknownEntry(key);
   // A Plan saved before Paths were kept gets them now, before an import can
@@ -327,6 +332,10 @@ export function renderEndgameView(
     if (undo) bar.appendChild(undoBar(undo.message, undo.key, () => change(undo.before)));
     tabs = paneTabs(state, plan, record?.stages, edit);
     const planTeam = teamPane(panes);
+    const cones = unusedLightCones(roster?.characters ?? null, record, marks, plan);
+    planTeam.appendChild(
+      unusedConesPanel(cones, record, !!roster, state.conesOpen, (open) => (state.conesOpen = open)),
+    );
     const stages = stagesPane(panes, preview);
     edit.append(planTeam, stages);
     parts.push(bar, planTeam, stages, tabs);

@@ -2193,6 +2193,27 @@ select {
   color: var(--text-muted);
 }
 
+.endgame-cones {
+  margin-top: 0.75rem;
+  font-size: 0.85rem;
+}
+
+.endgame-cones summary {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.endgame-cones h3 {
+  margin: 0.75rem 0 0.25rem;
+  font-size: 0.9rem;
+}
+
+.endgame-cones ul,
+.endgame-cones p {
+  margin: 0.25rem 0;
+}
+
 .endgame-roster h2,
 .endgame-start h2 {
   font-family: var(--font-display);

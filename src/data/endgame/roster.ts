@@ -45,8 +45,8 @@ interface Form {
   listed: boolean;
 }
 
-/** Trailblazer's ids run from 8001 (an observed pattern). */
-function keyOf(id: number): string {
+/** The `RosterEntry.key` of a character id. Trailblazer's ids run from 8001 (an observed pattern). */
+export function keyOf(id: number): string {
   if (id >= 8001 && id <= 8999) return 'trailblazer';
   return id === 1001 || id === 1224 ? 'march7th' : String(id);
 }
@@ -72,6 +72,16 @@ function portraitName(key: string, form: Form): string | null {
   return key === 'march7th' && form.path === 'The Hunt' ? `${form.name} (The Hunt)` : form.name;
 }
 
+/** Whether a Path or element is one the period bans, Fairwind aside. */
+export function matchesBans(
+  { path, element }: { path: Path | null; element: Element | null },
+  record: PeriodRecord | null,
+): boolean {
+  return (
+    (!!path && !!record?.bannedPaths?.includes(path)) || (!!element && !!record?.bannedElements?.includes(element))
+  );
+}
+
 /** `imported` is null with no import; `record` is null when the period has none.
  * `chosen` is the Path a Plan has for a character with several. */
 export function rosterEntries(
@@ -84,10 +94,7 @@ export function rosterEntries(
   return [...formsByKey(imported ?? [])].map(([key, forms]) => {
     const has = (ids: number[] | undefined) => forms.some((f) => ids?.includes(f.id));
     const fairwind = has(record?.fairwind);
-    const isBanned = (form: Form) =>
-      !fairwind &&
-      ((!!form.path && !!record?.bannedPaths?.includes(form.path)) ||
-        (!!form.element && !!record?.bannedElements?.includes(form.element)));
+    const isBanned = (form: Form) => !fairwind && matchesBans(form, record);
 
     // The Plan's Path; else the imported one if it isn't banned, else the
     // first that isn't.
