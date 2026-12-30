@@ -5,6 +5,7 @@
 import { CHARACTERS } from '../data/endgame/characters.ts';
 import { filterRoster, type RosterEntry, type RosterFilters } from '../data/endgame/roster.ts';
 import type { Copy } from '../data/endgame/plan.ts';
+import { scheduleSync } from '../data/cloud/sync.ts';
 import { clearRoster, type Roster } from '../data/endgame/rosterStore.ts';
 import { button, characterCount, el, openDialog } from './dom.ts';
 import { characterTile, draggable } from './endgameTile.ts';
@@ -31,6 +32,8 @@ function openClearDialog(uid: string, onChange: () => void): void {
         clearRoster(uid);
         dialog.close();
         onChange();
+        // Pulling first would merge the Roster straight back in.
+        scheduleSync('push-only');
       }),
     );
     dialog.append(

@@ -43,7 +43,8 @@ export interface EndgameState {
   /** Plans the browser refused to store, by `uid:period`. */
   unsaved: Map<string, Plan>;
   /** The last removal from a Challenge team, until that Plan changes again. */
-  undo: { planKey: string; key: string; before: Plan; message: string } | null;
+  /** `editedAt` is the edit being undone, so a later one from a sync drops it. */
+  undo: { planKey: string; key: string; before: Plan; message: string; editedAt: number } | null;
   /** The browser refused to store the last Hand mark. */
   markFailed: boolean;
 }
@@ -254,13 +255,16 @@ export function renderEndgameView(
     const { editedAt } = plan;
     if (pinned !== plan && savePlan(uid!, pinned, () => editedAt)) plan = pinned;
   }
-  // Undo goes once another account or period is shown.
-  if (state.undo && state.undo.planKey !== planKey) state.undo = null;
+  // Undo goes once another account or period is shown, or a sync replaces the Plan.
+  if (state.undo && (state.undo.planKey !== planKey || (!unsaved && plan?.editedAt !== state.undo.editedAt))) {
+    state.undo = null;
+  }
   // A pick-up belongs to the account it was made on.
   if (state.held && (state.held.uid !== uid || !plan?.team.includes(state.held.key))) state.held = null;
   const held = state.held?.key ?? null;
   const change = (next: Plan) => {
     if (next === plan && !unsaved) return;
+    const editedAt = Date.now();
     if (next !== plan) {
       const removed = plan!.team.find((key) => !next.team.includes(key));
       state.undo = removed
@@ -268,13 +272,14 @@ export function renderEndgameView(
             planKey,
             key: removed,
             before: plan!,
+            editedAt,
             message: removalMessage(entry(removed).name, stagesWith(plan!, removed, record?.stages)),
           }
         : null;
     }
     if (state.held && !next.team.includes(state.held.key)) state.held = null;
     const pinned = withPaths(next, entries);
-    if (savePlan(uid!, pinned)) state.unsaved.delete(planKey);
+    if (savePlan(uid!, pinned, () => editedAt)) state.unsaved.delete(planKey);
     else state.unsaved.set(planKey, pinned);
     onChange();
   };

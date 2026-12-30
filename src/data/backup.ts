@@ -8,11 +8,15 @@
  *
  *   { schemaVersion, app, exportedAt,
  *     games: { <game>: { activeUid, accounts: { <uid>: WishAccount }, reminders: string[],
- *                        eventPrefs?: { hiddenNames, hiddenCategories, hiddenBanners? } } },
+ *                        eventPrefs?: { hiddenNames, hiddenCategories, hiddenBanners? },
+ *                        endgame?: { <uid>: { roster?, marks?, plans? } } } },   // hsr only
  *     prefs: { selectedGame?, selectedRegion?, selectedView?, eventSort? } }
  *
  * Restore MERGES rather than overwrites (unioning pulls via the same dedupe as
- * import), so pulling in an older backup can never drop pulls made since.
+ * import), so pulling in an older backup can never drop pulls made since. For
+ * the Endgame data, the newer import of a Roster wins whole, the latest mark or
+ * unmark wins for each character, and the latest edit wins for a whole Plan.
+ * Shared rosters belong to no account and are never included.
  * The re-fetchable wiki events cache (`gachagremlin:events:*`) is excluded.
  */
 import type { GameKey, WishAccount } from '../types.ts';
@@ -25,12 +29,25 @@ import {
   setHiddenCategories,
   setHiddenNames,
 } from './eventPrefs.ts';
+import type { Plan } from './endgame/plan.ts';
+import { loadPlans, restorePlans } from './endgame/planStore.ts';
+import { loadMarks, loadRoster, restoreMarks, restoreRoster, type HandMarks, type Roster } from './endgame/rosterStore.ts';
 import { GAME_KEYS } from './wiki/games.ts';
 import { listReminders, setReminders } from './reminders.ts';
 import { getActiveUid, listAccounts, loadAccount, restoreAccount, setActiveUid } from './wishes/store.ts';
 
-export const BACKUP_SCHEMA_VERSION = 1;
+export const BACKUP_SCHEMA_VERSION = 2;
+/** Version 2 added `games.hsr.endgame`; a version 1 file simply lacks it. */
+const READABLE_VERSIONS: unknown[] = [1, BACKUP_SCHEMA_VERSION];
 const BACKUP_APP = 'gachagremlin';
+
+/** One Star Rail account's Endgame data. */
+interface EndgameBackup {
+  roster?: Roster;
+  marks?: HandMarks;
+  /** By Challenge period number. */
+  plans?: Record<number, Plan>;
+}
 
 interface GameBackup {
   activeUid: string | null;
@@ -39,6 +56,8 @@ interface GameBackup {
   /** Optional (added post-v1-launch): hide rules + hidden sections for the
    * Events tab. Older files simply lack the key; absence means empty. */
   eventPrefs?: { hiddenNames: string[]; hiddenCategories: string[]; hiddenBanners?: string[] };
+  /** Star Rail only, by UID. Added in version 2. */
+  endgame?: Record<string, EndgameBackup>;
 }
 
 export interface BackupFile {
@@ -64,6 +83,21 @@ function readPref(key: string): string | undefined {
   }
 }
 
+function exportEndgame(uids: string[]): Record<string, EndgameBackup> {
+  const endgame: Record<string, EndgameBackup> = {};
+  for (const uid of uids) {
+    const data: EndgameBackup = {};
+    const roster = loadRoster(uid);
+    const marks = loadMarks(uid);
+    const plans = loadPlans(uid);
+    if (roster) data.roster = roster;
+    if (Object.keys(marks).length) data.marks = marks;
+    if (Object.keys(plans).length) data.plans = plans;
+    if (Object.keys(data).length) endgame[uid] = data;
+  }
+  return endgame;
+}
+
 /** Collects every persisted account, active pointer, reminder, and pref into
  * one serializable object. */
 export function exportAll(now: () => number = Date.now): BackupFile {
@@ -84,6 +118,7 @@ export function exportAll(now: () => number = Date.now): BackupFile {
         hiddenBanners: listHiddenBanners(game),
       },
     };
+    if (game === 'hsr') games[game].endgame = exportEndgame(Object.keys(accounts));
   }
 
   const prefs: BackupFile['prefs'] = {};
@@ -145,9 +180,21 @@ export interface ImportBackupOptions {
   viewState?: ViewStateMode;
 }
 
+function restoreEndgame(endgame: unknown): void {
+  if (!endgame || typeof endgame !== 'object') return;
+  for (const [uid, data] of Object.entries(endgame as Record<string, EndgameBackup | null>)) {
+    if (!data || typeof data !== 'object') continue;
+    // Its account may have been left out of the file. Not made active here.
+    if (!loadAccount('hsr', uid)) restoreAccount('hsr', { uid, region: '', items: [], updatedAt: 0 });
+    const stored = [restoreRoster(uid, data.roster), restoreMarks(uid, data.marks), restorePlans(uid, data.plans)];
+    if (stored.includes(false)) throw new Error("This browser couldn't store the restored Endgame data.");
+  }
+}
+
 /**
  * Merges a backup file back into local storage. Throws on a shape it doesn't
- * recognize so the caller can surface a clear error. Returns how many accounts
+ * recognize, or if the browser can't store the Endgame data (so that a sync
+ * stops before pushing without it). Returns how many accounts
  * and reminder subscriptions were brought in.
  */
 export function importBackup(data: unknown, options: ImportBackupOptions = {}): RestoreResult {
@@ -155,7 +202,7 @@ export function importBackup(data: unknown, options: ImportBackupOptions = {}): 
   if (!data || typeof data !== 'object') throw new Error('Not a valid backup file.');
   const file = data as Partial<BackupFile>;
   if (file.app !== BACKUP_APP) throw new Error('This file is not a GachaGremlin backup.');
-  if (file.schemaVersion !== BACKUP_SCHEMA_VERSION) {
+  if (!READABLE_VERSIONS.includes(file.schemaVersion)) {
     throw new UnsupportedBackupVersionError(file.schemaVersion, BACKUP_SCHEMA_VERSION);
   }
   if (!file.games || typeof file.games !== 'object') throw new Error('Backup file has no game data.');
@@ -173,6 +220,8 @@ export function importBackup(data: unknown, options: ImportBackupOptions = {}): 
         accountCount++;
       }
     }
+
+    if (game === 'hsr') restoreEndgame(gameBackup.endgame);
 
     // Union reminders so a restore adds subscriptions without dropping any
     // made locally since the backup.

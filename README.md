@@ -42,7 +42,7 @@ Conflicts and nothing is blocked; one that rests on a rule the official post doe
 settle says "(assumed rule)". Picking up a team character offers which copy to use
 (yours, the trial one or borrowed), the Path of Trailblazer and March 7th, marking them
 as owned by hand, and removal with Undo. Hand marks are kept apart from the import and
-survive a new one. Plans and Hand marks stay in this browser and aren't in backups yet.
+survive a new one.
 
 ## Wish tracker
 
@@ -134,9 +134,11 @@ auto-detect): `iex "& { $(irm <script-url>) } '' '100000001'"`.
 
 ### Backup & restore
 
-"Export all data" writes every account, nickname, reminder, and preference to a single
+"Export all data" writes every account, nickname, reminder, preference, Roster, Hand mark and Plan to a single
 `gachagremlin-backup.json` file. "Import backup" merges it back in — never overwriting: pulls are
-unioned and de-duplicated, so restoring an older backup can't lose newer history. This is the guard
+unioned and de-duplicated, so restoring an older backup can't lose newer history. For Endgame data the
+newer Roster import wins whole, the latest mark or unmark wins for each character, and the latest edit
+wins for a whole Plan. This is the guard
 against a cleared browser cache, and deliberately the same payload cloud save moves.
 
 ### Cloud save
@@ -147,7 +149,8 @@ your **own** Google Drive, in the hidden per-app
 your Drive UI, readable only by this app, via a scope (`drive.appdata`) that can't touch anything
 else in your Drive. Still no backend: data moves between your browser and your Drive, nothing else.
 
-Sync runs on page load and (debounced) after any change, plus a manual "Sync now". It's
+Sync runs on page load and (debounced) after a change, plus a manual "Sync now". Hand marks and Plan
+edits don't start one; they go with the next sync. It's
 **pull → merge → push**: cloud data is merged in locally first, then the union is pushed back. Since
 the merge unions and de-duplicates, two devices can't clobber each other's pulls — losing a write
 race just means the union lands on the next sync. Your UI preferences and which account you're

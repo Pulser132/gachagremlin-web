@@ -64,6 +64,38 @@ export function setMark(uid: string, key: string, owned: boolean, now: () => num
   return saveMarks(uid, { ...loadMarks(uid), [key]: { owned, at: now() } });
 }
 
+/** Merges a backed-up Roster: the newer import wins whole. False if the
+ * browser couldn't store it. */
+export function restoreRoster(uid: string, incoming: unknown): boolean {
+  const roster = incoming as Partial<Roster> | null | undefined;
+  if (!roster || !Number.isFinite(roster.importedAt) || !Array.isArray(roster.characters)) return true;
+  const local = loadRoster(uid);
+  if (local && local.importedAt >= roster.importedAt!) return true;
+  const characters = roster.characters.filter((c) => Number.isFinite(c?.id) && typeof c.name === 'string');
+  try {
+    localStorage.setItem(rosterKey(uid), JSON.stringify({ importedAt: roster.importedAt!, characters } satisfies Roster));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Merges backed-up Hand marks: for each character the latest mark or unmark
+ * wins. False if the browser couldn't store them. */
+export function restoreMarks(uid: string, incoming: unknown): boolean {
+  if (!incoming || typeof incoming !== 'object') return true;
+  const marks = loadMarks(uid);
+  let changed = false;
+  for (const [key, mark] of Object.entries(incoming as HandMarks)) {
+    if (typeof mark?.owned !== 'boolean' || !Number.isFinite(mark.at)) continue;
+    const local = marks[key];
+    if (local && local.at >= mark.at) continue;
+    marks[key] = { owned: mark.owned, at: mark.at };
+    changed = true;
+  }
+  return !changed || saveMarks(uid, marks);
+}
+
 /** Removes the import, and takes back every Hand mark. */
 export function clearRoster(uid: string, now: () => number = Date.now): void {
   const marks = Object.entries(loadMarks(uid));

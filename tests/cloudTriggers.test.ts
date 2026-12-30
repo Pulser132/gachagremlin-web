@@ -21,6 +21,11 @@ vi.mock('../src/data/cloud/sync.ts', () => ({
 const { renderEventCard } = await import('../src/ui/eventCard.ts');
 const { renderUidSwitcher } = await import('../src/ui/uidSwitcher.ts');
 const { importPayload } = await import('../src/data/wishes/store.ts');
+const { PERIOD_RECORDS } = await import('../src/data/endgame/periods.ts');
+const { loadPlan, savePlan } = await import('../src/data/endgame/planStore.ts');
+const { loadMarks, saveRoster } = await import('../src/data/endgame/rosterStore.ts');
+const { createEndgameState, renderEndgameView } = await import('../src/ui/endgameView.ts');
+const { rawCharacter, rawResponse } = await import('./rosterFixtures.ts');
 
 function makeEvent(overrides: Partial<EventInfo> = {}): EventInfo {
   return {
@@ -115,5 +120,75 @@ describe('account switcher', () => {
     select.dispatchEvent(new Event('change'));
 
     expect(scheduleSync).not.toHaveBeenCalled();
+  });
+});
+
+describe('Endgame', () => {
+  const UID = '600000001';
+  const state = createEndgameState();
+
+  function mount(): void {
+    const period = { number: 1, record: PERIOD_RECORDS[0], status: 'upcoming' as const };
+    document.body.replaceChildren(renderEndgameView(period, 'America', state, mount));
+  }
+  const button = (label: string, root: ParentNode = document) =>
+    [...root.querySelectorAll('button')].find((b) => b.textContent === label)!;
+  const fill = (selector: string, value: string) => {
+    const input = document.querySelector<HTMLInputElement>(selector)!;
+    input.value = value;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+
+  function importRoster(): void {
+    button('Import').click();
+    fill('.roster-dialog input', UID);
+    fill('.roster-dialog textarea', rawResponse([rawCharacter()]));
+    const dialog = document.querySelector('.roster-dialog')!;
+    button('Import', dialog).click();
+    button('Confirm', dialog).click();
+  }
+
+  beforeEach(() => {
+    saveRoster(UID, []);
+    mount();
+  });
+
+  it('importing a Roster schedules a merge', () => {
+    importRoster();
+    expect(scheduleSync.mock.calls).toEqual([['merge']]);
+  });
+
+  it('clearing a Roster schedules push-only', () => {
+    importRoster();
+    scheduleSync.mockClear();
+
+    button('Clear').click();
+    button('Clear Roster').click();
+
+    expect(scheduleSync.mock.calls).toEqual([['push-only']]);
+  });
+
+  it('marking and unmarking by hand schedules nothing', () => {
+    const kafka = () => document.querySelector<HTMLButtonElement>('.endgame-tile[aria-label^="Kafka,"]')!;
+    kafka().click(); // into the Challenge team
+    document.querySelector<HTMLButtonElement>('.endgame-team [aria-label^="Kafka,"]')!.click(); // pick up
+    button('Mark as owned').click();
+    expect(loadMarks(UID)['1005']?.owned).toBe(true);
+    button('Remove Hand mark').click();
+    expect(loadMarks(UID)['1005']?.owned).toBe(false);
+
+    expect(scheduleSync).not.toHaveBeenCalled();
+  });
+
+  it('drops an Undo once a sync brings in another edit of the Plan', () => {
+    const kafka = () => document.querySelector<HTMLButtonElement>('.endgame-tile[aria-label^="Kafka,"]')!;
+    kafka().click(); // in
+    kafka().click(); // out again, which offers Undo
+    expect(button('Undo')).toBeDefined();
+
+    savePlan(UID, { ...loadPlan(UID, 1), team: ['1102'] }, () => Date.now() + 1000);
+    mount(); // as the app does after a merge
+
+    expect(button('Undo')).toBeUndefined();
   });
 });

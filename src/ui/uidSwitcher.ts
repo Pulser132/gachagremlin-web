@@ -84,7 +84,7 @@ function openDeleteDialog(game: GameKey, uid: string, nickname: string | undefin
     dialog.appendChild(
       el('p', {
         className: 'uid-dialog-sub',
-        text: `Export a backup first if you might want this data back and haven’t synced it elsewhere.${hasRoster ? ' A backup doesn’t include the Roster yet: re-import it from HoYoLAB.' : ''}${plans ? ' A backup doesn’t include Plans yet.' : ''}`,
+        text: 'Export a backup first if you might want this data back and haven’t synced it elsewhere.',
       }),
     );
 

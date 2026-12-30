@@ -1,8 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BACKUP_SCHEMA_VERSION, exportAll, importBackup, UnsupportedBackupVersionError } from '../src/data/backup.ts';
 import { hideBanner, hideEvent, listHiddenBanners, listHiddenCategories, listHiddenNames, setCategoryHidden, unhideEvent } from '../src/data/eventPrefs.ts';
+import { emptyPlan, type Plan } from '../src/data/endgame/plan.ts';
+import { loadPlan, savePlan } from '../src/data/endgame/planStore.ts';
+import type { RosterCharacter } from '../src/data/endgame/rosterImport.ts';
+import { clearRoster, loadMarks, loadRoster, saveRoster, setMark } from '../src/data/endgame/rosterStore.ts';
 import { listReminders, toggleReminder } from '../src/data/reminders.ts';
-import { getActiveUid, importPayload, loadAccount, setActiveUid, setNickname } from '../src/data/wishes/store.ts';
+import { getActiveUid, importPayload, listAccounts, loadAccount, setActiveUid, setNickname } from '../src/data/wishes/store.ts';
 import type { WishItem, WishPayload } from '../src/types.ts';
 
 class MemoryStorage implements Storage {
@@ -149,13 +153,13 @@ describe('importBackup', () => {
   // from every other rejection, because that case has to abort the sync rather
   // than push this build's older-shaped payload over the newer one.
   it('throws a typed UnsupportedBackupVersionError, distinguishable from other rejections', () => {
-    expect(() => importBackup({ app: 'gachagremlin', schemaVersion: 2, games: {} })).toThrow(UnsupportedBackupVersionError);
+    expect(() => importBackup({ app: 'gachagremlin', schemaVersion: 3, games: {} })).toThrow(UnsupportedBackupVersionError);
     try {
-      importBackup({ app: 'gachagremlin', schemaVersion: 2, games: {} });
+      importBackup({ app: 'gachagremlin', schemaVersion: 3, games: {} });
       expect.unreachable('should have thrown');
     } catch (e) {
       expect(e).toBeInstanceOf(UnsupportedBackupVersionError);
-      expect((e as UnsupportedBackupVersionError).found).toBe(2);
+      expect((e as UnsupportedBackupVersionError).found).toBe(3);
       expect((e as UnsupportedBackupVersionError).expected).toBe(BACKUP_SCHEMA_VERSION);
     }
     // The other rejection paths must NOT masquerade as a version problem.
@@ -211,7 +215,7 @@ describe('event prefs in backups', () => {
     hideBanner('genshin', 'Local Banner 2026-01-01');
     const backup = exportAll();
     expect(backup.games.genshin.eventPrefs?.hiddenBanners).toEqual(['local banner 2026-01-01']);
-    expect(backup.schemaVersion).toBe(1);
+    expect(backup.schemaVersion).toBe(2);
 
     backup.games.genshin.eventPrefs!.hiddenBanners = ['LOCAL  banner 2026-01-01', 'Other 2026-02-02', 7 as never];
     importBackup(backup);
@@ -305,5 +309,193 @@ describe('importBackup viewState', () => {
     importBackup(backup, { viewState: 'fill-if-absent' });
     expect(loadAccount('genshin', 'main')?.items.map((i) => i.id)).toEqual(['1', '5']);
     expect(listReminders('genshin').sort()).toEqual(['a', 'b']);
+  });
+});
+
+describe('schema version 2', () => {
+  it('writes version 2 and still reads version 1', () => {
+    seed();
+    const old = exportAll();
+    expect(old.schemaVersion).toBe(2);
+    old.schemaVersion = 1;
+    localStorage.clear();
+
+    importBackup(old);
+    expect(loadAccount('genshin', 'main')?.items.map((i) => i.id)).toEqual(['1', '2']);
+  });
+
+  it('refuses a version newer than its own and changes nothing', () => {
+    seed();
+    const newer = { ...exportAll(), schemaVersion: 3 };
+    localStorage.clear();
+
+    expect(() => importBackup(newer)).toThrow(UnsupportedBackupVersionError);
+    expect(loadAccount('genshin', 'main')).toBeNull();
+  });
+});
+
+describe('Endgame data', () => {
+  const UID = '600000001';
+  const at = (time: number) => () => time;
+  const character = (id: number, name: string): RosterCharacter => ({
+    id, name, level: 80, eidolon: 2, path: 'The Hunt', element: 'Quantum', rarity: 5,
+    lightCone: { id: 23001, level: 80, superimposition: 1, name: 'In the Night', rarity: 5 },
+  });
+  const planOf = (period: number, ...team: string[]): Plan => ({ ...emptyPlan(period), team });
+  /** Exports what `write` leaves in an otherwise empty browser. */
+  function otherDevice(write: () => void) {
+    const here = localStorage;
+    vi.stubGlobal('localStorage', new MemoryStorage());
+    write();
+    const file = exportAll();
+    vi.stubGlobal('localStorage', here);
+    return file;
+  }
+
+  it('round-trips a Roster, its Hand marks and the Plans through a cleared cache', () => {
+    saveRoster(UID, [character(1102, 'Seele')], at(100));
+    setMark(UID, '1005', true, at(200));
+    const plan: Plan = {
+      ...planOf(1, '1102', '1005'),
+      copies: { '1005': 'borrowed' },
+      paths: { march7th: 'Preservation' },
+      stages: { '1': ['1102', null, '1005', null], '7B': ['1102', null, null, null] },
+      sides: { '7': '7B' },
+    };
+    savePlan(UID, plan, at(300));
+    savePlan(UID, planOf(2, '1102'), at(400));
+    const file = JSON.parse(JSON.stringify(exportAll()));
+
+    localStorage.clear();
+    importBackup(file);
+
+    expect(loadRoster(UID)).toEqual({ importedAt: 100, characters: [character(1102, 'Seele')] });
+    expect(loadMarks(UID)).toEqual({ '1005': { owned: true, at: 200 } });
+    expect(loadPlan(UID, 1)).toEqual({ ...plan, editedAt: 300 });
+    expect(loadPlan(UID, 2).team).toEqual(['1102']);
+    expect(listAccounts('hsr').map((a) => a.uid)).toEqual([UID]);
+  });
+
+  it('takes the newer import whole, never a mix of the two', () => {
+    const older = otherDevice(() => saveRoster(UID, [character(1001, 'March 7th')], at(100)));
+    const newer = otherDevice(() => saveRoster(UID, [character(1102, 'Seele')], at(300)));
+    saveRoster(UID, [character(1005, 'Kafka')], at(200));
+
+    importBackup(older); // restoring an old file
+    expect(loadRoster(UID)?.characters.map((c) => c.name)).toEqual(['Kafka']);
+
+    importBackup(newer);
+    expect(loadRoster(UID)?.characters.map((c) => c.name)).toEqual(['Seele']);
+  });
+
+  it('takes the latest mark or unmark of each character', () => {
+    const file = otherDevice(() => {
+      saveRoster(UID, [], at(1));
+      setMark(UID, 'a', true, at(100)); // older than the unmark here
+      setMark(UID, 'b', false, at(400)); // newer than the mark here
+      setMark(UID, 'c', true, at(100)); // only there
+    });
+    setMark(UID, 'a', false, at(200));
+    setMark(UID, 'b', true, at(300));
+    setMark(UID, 'd', true, at(100));
+
+    importBackup(file);
+
+    expect(loadMarks(UID)).toEqual({
+      a: { owned: false, at: 200 },
+      b: { owned: false, at: 400 },
+      c: { owned: true, at: 100 },
+      d: { owned: true, at: 100 },
+    });
+  });
+
+  it('keeps cleared Hand marks cleared', () => {
+    setMark(UID, 'a', true, at(100));
+    const file = exportAll();
+    clearRoster(UID, at(200));
+
+    importBackup(file);
+
+    expect(loadMarks(UID).a).toEqual({ owned: false, at: 200 });
+  });
+
+  it('takes the latest edit of a whole Plan, per period', () => {
+    const file = otherDevice(() => {
+      saveRoster(UID, [], at(1));
+      savePlan(UID, planOf(1, 'older'), at(100));
+      savePlan(UID, planOf(2), at(400)); // emptying a Plan is an edit
+    });
+    savePlan(UID, planOf(1, 'mine'), at(200));
+    savePlan(UID, planOf(2, 'mine'), at(300));
+
+    importBackup(file);
+
+    expect(loadPlan(UID, 1).team).toEqual(['mine']);
+    expect(loadPlan(UID, 2)).toMatchObject({ team: [], editedAt: 400 });
+  });
+
+  it('leaves this device alone when restoring a version 1 file', () => {
+    saveRoster(UID, [character(1102, 'Seele')], at(100));
+    savePlan(UID, planOf(1, '1102'), at(100));
+    const file = exportAll();
+    file.schemaVersion = 1;
+    delete file.games.hsr.endgame;
+
+    importBackup(file);
+
+    expect(loadRoster(UID)?.characters).toHaveLength(1);
+    expect(loadPlan(UID, 1).team).toEqual(['1102']);
+  });
+
+  it('brings a Roster back to the account it belongs to without switching to it', () => {
+    const file = otherDevice(() => saveRoster(UID, [character(1102, 'Seele')], at(100)));
+    delete file.games.hsr.accounts[UID];
+    saveRoster('700000001', [], at(50));
+
+    importBackup(file, { viewState: 'fill-if-absent' });
+
+    expect(listAccounts('hsr').map((a) => a.uid)).toEqual([UID, '700000001']);
+    expect(getActiveUid('hsr')).toBe('700000001');
+  });
+
+  it('backs up only what belongs to an account, so Shared rosters stay on this device', () => {
+    saveRoster(UID, [character(1102, 'Seele')], at(100));
+    // Stands in for a Shared roster, which has a name and no account.
+    localStorage.setItem('gachagremlin:shared:hsr:Friend', JSON.stringify({ characters: [character(1005, 'Kafka')] }));
+
+    const file = exportAll();
+
+    expect(Object.keys(file.games.hsr.endgame ?? {})).toEqual([UID]);
+    expect(JSON.stringify(file)).not.toMatch(/Friend|Kafka/);
+  });
+
+  it('ignores damaged entries', () => {
+    const file = exportAll();
+    file.games.hsr.endgame = {
+      [UID]: {
+        roster: { importedAt: 'soon', characters: [] },
+        marks: { a: null, b: { owned: true } },
+        plans: { 1: { period: 1, editedAt: 5 } },
+      },
+    } as never;
+
+    importBackup(file);
+
+    expect(loadRoster(UID)).toBeNull();
+    expect(loadMarks(UID)).toEqual({});
+    expect(loadPlan(UID, 1).editedAt).toBe(0);
+  });
+
+  it('fails the restore when the browser can\u2019t store it, so a sync doesn\u2019t push without it', () => {
+    saveRoster(UID, [character(1102, 'Seele')], at(100));
+    const file = exportAll();
+    localStorage.clear();
+    const set = localStorage.setItem.bind(localStorage);
+    localStorage.setItem = (key, value) => {
+      if (key.startsWith('gachagremlin:roster:')) throw new Error('quota');
+      set(key, value);
+    };
+
+    expect(() => importBackup(file)).toThrow(/couldn.t store/i);
   });
 });

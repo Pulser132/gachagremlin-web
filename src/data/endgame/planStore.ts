@@ -6,7 +6,8 @@ import { emptyPlan, STAGE_SIZE, type Plan, type Slots } from './plan.ts';
 
 const plansKey = (uid: string) => `gachagremlin:plans:hsr:${uid}`;
 
-function loadPlans(uid: string): Record<number, Plan> {
+/** As stored; `loadPlan` is what checks one before use. */
+export function loadPlans(uid: string): Record<number, Plan> {
   try {
     const plans = JSON.parse(localStorage.getItem(plansKey(uid)) ?? 'null') as Record<number, Plan> | null;
     return plans && typeof plans === 'object' ? plans : {};
@@ -45,6 +46,29 @@ export function hasPlans(uid: string): boolean {
 export function savePlan(uid: string, plan: Plan, now: () => number = Date.now): boolean {
   try {
     const plans = { ...loadPlans(uid), [plan.period]: { ...plan, editedAt: now() } };
+    localStorage.setItem(plansKey(uid), JSON.stringify(plans));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Merges backed-up Plans: for each period the latest edit wins the whole
+ * Plan. False if the browser couldn't store them. */
+export function restorePlans(uid: string, incoming: unknown): boolean {
+  if (!incoming || typeof incoming !== 'object') return true;
+  const plans = loadPlans(uid);
+  let changed = false;
+  for (const [period, plan] of Object.entries(incoming as Record<string, Plan>)) {
+    const number = Number(period);
+    if (!Number.isInteger(number) || !Array.isArray(plan?.team) || !Number.isFinite(plan.editedAt)) continue;
+    const local = plans[number];
+    if (local && Array.isArray(local.team) && local.editedAt >= plan.editedAt) continue;
+    plans[number] = plan;
+    changed = true;
+  }
+  if (!changed) return true;
+  try {
     localStorage.setItem(plansKey(uid), JSON.stringify(plans));
     return true;
   } catch {
