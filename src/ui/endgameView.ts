@@ -44,6 +44,13 @@ const DIFFICULTIES = [1, 2, 3, 4];
 /** The only Difficulty with anything announced about it. */
 const PLANNED_DIFFICULTY = 4;
 
+const planKeyOf = (uid: string | null, period: number) => `${uid}:${period}`;
+
+/** The label for a layout that may still change, or null. */
+function layoutPreview(record: PeriodRecord | null): string | null {
+  return record?.stages && record.confirmed?.stages ? null : PREVIEW;
+}
+
 /** What the player has picked on the tab, kept across redraws. */
 export interface EndgameState {
   /** The period picked; null is the current one, which the tab opens on. */
@@ -250,7 +257,8 @@ function periodChoices(
   const next = recordOf(current.number + 1);
   const past = new Set(uid ? pastPlanPeriods(uid, current.number) : []);
   for (const [key, plan] of unsaved) {
-    if (key === `${uid}:${plan.period}` && plan.period < current.number) past.add(plan.period);
+    const ended = plan.period < current.number && plan.team.length > 0;
+    if (ended && key === planKeyOf(uid, plan.period)) past.add(plan.period);
   }
   return [
     current,
@@ -305,7 +313,8 @@ function summaryBar(period: ShownPeriod, region: Region, picker: HTMLElement | n
 }
 
 /** `current` is the period running or coming up in the player's region, and
- * `records` is where the next and past ones are looked up. `onChange` redraws the tab after the account, its Roster or its Plan changes. */
+ * `records` is where the next and past ones are looked up. `onChange` redraws
+ * the tab after the account, its Roster or its Plan changes. */
 export function renderEndgameView(
   current: ShownPeriod,
   region: Region,
@@ -341,7 +350,7 @@ export function renderEndgameView(
     : null;
 
   // A Plan the browser refused to store stays on screen until it is stored.
-  const planKey = `${uid}:${period.number}`;
+  const planKey = planKeyOf(uid, period.number);
   const unsaved = state.unsaved.get(planKey);
   let plan = uid ? (unsaved ?? loadPlan(uid, period.number)) : null;
   const marks = uid ? loadMarks(uid) : {};
@@ -360,10 +369,10 @@ export function renderEndgameView(
       account.appendChild(switcher);
       bar.appendChild(account);
     }
-    if (unsaved) bar.appendChild(unsavedAlert('Plan'));
     const note = setAsideNote(plan!, record?.stages, entry);
     if (note) bar.appendChild(note);
-    const pane = pastPlanPane(plan!, record?.stages, entry, roster?.characters ?? []);
+    if (unsaved) bar.appendChild(unsavedAlert('Plan'));
+    const pane = pastPlanPane(plan!, record?.stages, layoutPreview(record), entry, roster?.characters ?? []);
     view.append(modes, summaryBar(period, region, picker), bar, pane);
     return view;
   }
@@ -392,7 +401,7 @@ export function renderEndgameView(
             key: removed,
             before: plan!,
             editedAt,
-            message: removalMessage(entry(removed).name, stagesWith(plan!, removed, record?.stages)),
+            message: removalMessage(entry(removed).name, stagesWith(plan!, removed)),
           }
         : null;
     }
@@ -438,7 +447,6 @@ export function renderEndgameView(
       hold,
       change,
     };
-    const preview = record?.stages && record.confirmed?.stages ? null : PREVIEW;
     bar.appendChild(el('p', 'endgame-counts', countsLine(plan, record?.stages, found)));
     const note = setAsideNote(plan, record?.stages, entry);
     if (note) bar.appendChild(note);
@@ -452,7 +460,7 @@ export function renderEndgameView(
     planTeam.appendChild(
       unusedConesPanel(cones, record, !!roster, state.conesOpen, (open) => (state.conesOpen = open)),
     );
-    const stages = stagesPane(panes, preview);
+    const stages = stagesPane(panes, layoutPreview(record));
     edit.append(planTeam, stages);
     parts.push(bar, planTeam, stages, tabs);
     if (panes.held) {

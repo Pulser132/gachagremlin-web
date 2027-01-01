@@ -87,9 +87,12 @@ export function removeFromTeam(plan: Plan, key: string): Plan {
   return { ...plan, team: plan.team.filter((k) => k !== key), copies, paths, stages };
 }
 
-/** The layout's stages that have this character on them, played or not. */
-export function stagesWith(plan: Plan, key: string, layout: readonly Stage[] = DEFAULT_STAGES): string[] {
-  return layout.map((stage) => stage.id).filter((id) => slotsOf(plan, id).includes(key));
+/** The stages that have this character on them, in stage order: played, not
+ * chosen or set aside, which is everything a removal clears. */
+export function stagesWith(plan: Plan, key: string): string[] {
+  return Object.keys(plan.stages)
+    .filter((id) => slotsOf(plan, id).includes(key))
+    .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
 }
 
 /** `copy` null goes back to the default for the character. */

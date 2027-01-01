@@ -99,10 +99,15 @@ describe('a record that arrives late with a different layout', () => {
         'Stage 7B: Kafka, Himeko. Stage 12: Kafka.',
     );
     // A change saves the Plan with what was set aside still in it.
-    rosterTile('Himeko').click();
-    rosterTile('Himeko').click();
-    expect(loadPlan(UID, 2).stages['7B']).toEqual(['1005', null, null, null]);
+    rosterTile('Acheron').click();
+    expect(loadPlan(UID, 2).stages['7B']).toEqual(['1005', '1003', null, null]);
     expect(loadPlan(UID, 2).stages['12']).toEqual(['1005', null, null, null]);
+  });
+
+  it('names the set-aside stages a removal clears, too', () => {
+    mount();
+    rosterTile('Kafka').click();
+    expect(text('.endgame-undo')).toContain('Removed Kafka from the Challenge team and stages 1, 7B, 12.');
   });
 
   it('says nothing when every stage still exists', () => {
@@ -136,6 +141,8 @@ describe('past Plans', () => {
     pick(1);
     expect(text('.endgame-period')).toBe('Period 1 · Ended');
     expect($$('.endgame-stage')).toHaveLength(12);
+    // Period one's record has no stages of its own, so the layout is borrowed.
+    expect(text('.endgame-stages-label')).toBe('Preview, may change');
     const players = [...$$('.endgame-stage')[0].querySelectorAll('li')].map((li) => li.textContent);
     expect(players).toEqual([
       expect.stringMatching(/Kafka.*E2 · Patience Is All You Need S1, Lv\. 80$/),

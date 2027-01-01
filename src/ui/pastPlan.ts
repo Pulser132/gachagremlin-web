@@ -26,11 +26,13 @@ function player(plan: Plan, entry: RosterEntry, imported: readonly RosterCharact
 export function pastPlanPane(
   plan: Plan,
   layout: Stage[] | undefined,
+  preview: string | null,
   entry: (key: string) => RosterEntry,
   imported: readonly RosterCharacter[],
 ): HTMLElement {
   const pane = el('section', 'endgame-pane endgame-stages');
   pane.appendChild(el('h2', '', 'Stages'));
+  if (preview) pane.appendChild(el('p', 'endgame-stages-label', preview));
   const list = el('ol', 'endgame-stage-list');
   for (const [number, sides] of stagesByNumber(layout)) {
     const { id } = chosenSide(plan, number, sides);
