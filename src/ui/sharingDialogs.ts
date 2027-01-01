@@ -141,7 +141,8 @@ function planSummary(plan: Plan, { account, entry, layout, hasPlan }: PlanPaste)
     el('h3', '', `Period ${plan.period}`),
     el('p', '', `Challenge team: ${names(plan.team)}`),
     stages,
-    el('p', 'uid-dialog-warning', `Save this Plan to ${account}?${replaces}`),
+    // Styled as a warning only when something would be lost.
+    el('p', replaces ? 'uid-dialog-warning' : '', `Save this Plan to ${account}?${replaces}`),
   ];
 }
 

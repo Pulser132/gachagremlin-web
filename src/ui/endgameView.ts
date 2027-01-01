@@ -354,7 +354,7 @@ function planPicker(
 
 /** Whose Shared roster this is, with what can be done to it while editing. */
 function sharedBar(shared: SharedRoster, onChange: () => void, { nameOnly = false } = {}): HTMLElement {
-  const bar = el('div', 'endgame-account');
+  const bar = el('div', 'endgame-account endgame-shared');
   const count = characterCount(shared.characters.length);
   bar.appendChild(el('span', 'endgame-account-line', `Shared roster: ${shared.name} · ${count}`));
   if (!nameOnly) {

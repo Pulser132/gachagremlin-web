@@ -220,6 +220,7 @@ describe("pasting a Plan into the account", () => {
     expect(text('dialog')).toContain('Stage 1: Kafka');
     expect(text('dialog')).toContain(`UID ${UID}`);
     expect(text('dialog')).not.toContain('replaces');
+    expect($('dialog .uid-dialog-warning')).toBeNull();
     expect(loadPlan(UID, 1).team).toEqual([]);
     press('Save Plan', 'dialog');
     expect(loadPlan(UID, 1).team).toEqual(['1005', '1309']);
@@ -231,7 +232,7 @@ describe("pasting a Plan into the account", () => {
     savePlan(UID, { ...emptyPlan(1), team: ['1003'] });
     mount();
     paste(plan);
-    expect(text('dialog')).toContain('This replaces the Plan');
+    expect(text('dialog .uid-dialog-warning')).toContain('This replaces the Plan');
   });
 
   it('shows the period it was saved for', () => {

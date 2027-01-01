@@ -2150,6 +2150,11 @@ select {
   margin: 0;
 }
 
+/* The name takes a row of its own, so that Rename and Remove stay together. */
+.endgame-shared .endgame-account-line {
+  flex-basis: 100%;
+}
+
 .endgame-share {
   display: flex;
   flex-wrap: wrap;
