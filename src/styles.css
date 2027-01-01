@@ -2134,6 +2134,12 @@ select {
   margin: 0;
 }
 
+.endgame-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
 /* The note on set-aside stages takes a line of its own. */
 .endgame-setaside {
   flex-basis: 100%;
