@@ -1,6 +1,7 @@
 /** The Star Rail Endgame tab: its header and the Roster, Challenge team and
  * Stages panes, or a start panel in place of the last two when there is no
- * account. A past period's Plan is shown read-only instead. */
+ * account. The Board shows the same Plan view-only, and a past period's Plan is
+ * always read-only. */
 import {
   ASSUMED_RULES,
   PERIOD_RECORDS,
@@ -31,10 +32,11 @@ import { unusedLightCones } from '../data/endgame/unusedCones.ts';
 import { ensureAccount, getActiveAccount } from '../data/wishes/store.ts';
 import type { Region } from '../types.ts';
 import { button, el, fieldset, radio } from './dom.ts';
+import { boardPane } from './boardPane.ts';
 import { formatAbsolute } from './format.ts';
 import { pastPlanPane } from './pastPlan.ts';
 import { openRosterImportDialog } from './rosterImportDialog.ts';
-import { stagesPane, teamPane } from './planPanes.ts';
+import { stagesPane, teamPane, type ShownPlan } from './planPanes.ts';
 import { createRosterFilters, renderRosterPane, type TeamPick } from './rosterPane.ts';
 import { renderUidSwitcher } from './uidSwitcher.ts';
 import { unusedConesPanel } from './unusedConesPanel.ts';
@@ -59,6 +61,8 @@ export interface EndgameState {
   filters: RosterFilters;
   /** The character picked up, waiting for a slot. */
   held: { uid: string; key: string } | null;
+  /** Editing the Plan, or the view-only Board. */
+  view: 'edit' | 'board';
   /** The pane a narrow screen shows. */
   pane: 'roster' | 'team' | 'stages';
   /** Plans the browser refused to store, by `uid:period`. */
@@ -74,7 +78,7 @@ export interface EndgameState {
 
 export function createEndgameState(): EndgameState {
   return {
-    viewing: null, difficulty: PLANNED_DIFFICULTY, filters: createRosterFilters(), held: null, pane: 'roster',
+    viewing: null, difficulty: PLANNED_DIFFICULTY, filters: createRosterFilters(), held: null, view: 'edit', pane: 'roster',
     unsaved: new Map(), undo: null, markFailed: false, conesOpen: false,
   };
 }
@@ -243,6 +247,22 @@ function paneTabs(state: EndgameState, plan: Plan, layout: Stage[] | undefined, 
   return nav;
 }
 
+function viewSwitch(state: EndgameState, onChange: () => void): HTMLElement {
+  const group = el('div', 'endgame-views');
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-label', 'View');
+  for (const [view, label] of [['edit', 'Edit'], ['board', 'Board']] as const) {
+    const node = button(label, 'endgame-show', () => {
+      state.view = view;
+      state.held = null;
+      onChange();
+    });
+    node.setAttribute('aria-pressed', String(state.view === view));
+    group.appendChild(node);
+  }
+  return group;
+}
+
 const STATUS = { running: 'Current', upcoming: 'Upcoming', ended: 'Ended' };
 
 /** The current period, the next once it has a record, and past ones with a
@@ -376,9 +396,10 @@ export function renderEndgameView(
     view.append(modes, summaryBar(period, region, picker), bar, pane);
     return view;
   }
+  const board = !!plan && state.view === 'board';
   // A Plan saved before Paths were kept gets them now, before an import can
-  // change them. Not an edit, so its time stays.
-  if (plan && !unsaved) {
+  // change them. Not an edit, so its time stays. The Board stores nothing.
+  if (plan && !unsaved && !board) {
     const pinned = withPaths(plan, entries);
     const { editedAt } = plan;
     if (pinned !== plan && savePlan(uid!, pinned, () => editedAt)) plan = pinned;
@@ -422,6 +443,50 @@ export function renderEndgameView(
   const planned = state.difficulty === PLANNED_DIFFICULTY;
   const found = plan ? conflicts(plan, record, entries) : new Map<string, string[]>();
 
+  const difficulty = fieldset('endgame-difficulty', 'Difficulty');
+  for (const n of DIFFICULTIES) {
+    difficulty.appendChild(
+      radio('endgame-difficulty', String(n), String(n), n === state.difficulty, () => {
+        state.difficulty = n;
+        onChange();
+      }),
+    );
+  }
+  placeholder.hidden = planned;
+  placeholder.textContent = planned ? '' : `No information is available yet for Difficulty ${state.difficulty}.`;
+  const header = [modes, difficulty, summaryBar(period, region, picker), assumedNote()];
+  if (plan) header.push(viewSwitch(state, onChange));
+
+  const unusedCones = (shownPlan: Plan) =>
+    unusedConesPanel(
+      unusedLightCones(roster?.characters ?? null, record, marks, shownPlan),
+      record,
+      !!roster,
+      state.conesOpen,
+      (open) => (state.conesOpen = open),
+    );
+  /** The counts and what is wrong with storing or showing the Plan. */
+  const planBar = (shown: ShownPlan) => {
+    const bar = el('div', 'endgame-planbar');
+    bar.appendChild(el('p', 'endgame-counts', countsLine(shown.plan, shown.layout, shown.conflicts)));
+    const note = setAsideNote(shown.plan, shown.layout, entry);
+    if (note) bar.appendChild(note);
+    if (unsaved) bar.appendChild(unsavedAlert('Plan'));
+    return bar;
+  };
+
+  if (plan && board) {
+    const shown: ShownPlan = { plan, layout: record?.stages, entry, conflicts: found };
+    const bar = planBar(shown);
+    const account = el('div', 'endgame-account');
+    account.appendChild(renderUidSwitcher('hsr', onChange, { switchOnly: true })!);
+    bar.prepend(account);
+    const pane = boardPane(shown, layoutPreview(record), unusedCones(plan));
+    bar.hidden = pane.hidden = !planned;
+    view.append(...header, bar, placeholder, pane);
+    return view;
+  }
+
   const edit = el('div', 'endgame-edit');
   // Nothing can be picked for a Difficulty there is no information about.
   const team: TeamPick | null = plan && planned ? {
@@ -434,8 +499,8 @@ export function renderEndgameView(
   edit.appendChild(renderRosterPane(uid, roster, entries, state.filters, team, onChange));
 
   const parts: HTMLElement[] = [];
+  let bar: HTMLElement | null = null;
   let tabs: HTMLElement | null = null;
-  const bar = el('div', 'endgame-planbar');
   if (plan) {
     const panes = {
       plan,
@@ -447,19 +512,13 @@ export function renderEndgameView(
       hold,
       change,
     };
-    bar.appendChild(el('p', 'endgame-counts', countsLine(plan, record?.stages, found)));
-    const note = setAsideNote(plan, record?.stages, entry);
-    if (note) bar.appendChild(note);
-    if (unsaved) bar.appendChild(unsavedAlert('Plan'));
+    bar = planBar(panes);
     if (state.markFailed) bar.appendChild(unsavedAlert('Hand mark'));
     const { undo } = state;
     if (undo) bar.appendChild(undoBar(undo.message, undo.key, () => change(undo.before)));
     tabs = paneTabs(state, plan, record?.stages, edit);
     const planTeam = teamPane(panes);
-    const cones = unusedLightCones(roster?.characters ?? null, record, marks, plan);
-    planTeam.appendChild(
-      unusedConesPanel(cones, record, !!roster, state.conesOpen, (open) => (state.conesOpen = open)),
-    );
+    planTeam.appendChild(unusedCones(plan));
     const stages = stagesPane(panes, layoutPreview(record));
     edit.append(planTeam, stages);
     parts.push(bar, planTeam, stages, tabs);
@@ -475,19 +534,7 @@ export function renderEndgameView(
   for (const node of parts) node.hidden = !planned;
   // With nothing to plan there is one pane to see besides the message.
   edit.classList.toggle('unplanned', !planned || !plan);
-  placeholder.hidden = planned;
-  placeholder.textContent = planned ? '' : `No information is available yet for Difficulty ${state.difficulty}.`;
-  const difficulty = fieldset('endgame-difficulty', 'Difficulty');
-  for (const n of DIFFICULTIES) {
-    difficulty.appendChild(
-      radio('endgame-difficulty', String(n), String(n), n === state.difficulty, () => {
-        state.difficulty = n;
-        onChange();
-      }),
-    );
-  }
-
-  view.append(modes, difficulty, summaryBar(period, region, picker), assumedNote(), bar, placeholder, edit);
+  view.append(...header, ...(bar ? [bar] : []), placeholder, edit);
   if (tabs) view.appendChild(tabs);
   return view;
 }

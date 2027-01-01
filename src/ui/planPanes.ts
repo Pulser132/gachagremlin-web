@@ -22,13 +22,17 @@ import type { RosterEntry } from '../data/endgame/roster.ts';
 import { button, el, fieldset, radio } from './dom.ts';
 import { characterTile, draggable, dropTarget, type Dragged } from './endgameTile.ts';
 
-/** What both panes draw from and change. */
-export interface PlanView {
+/** What there is to show of a Plan. */
+export interface ShownPlan {
   plan: Plan;
   /** The period's layout; undefined uses period one's. */
   layout: Stage[] | undefined;
   entry: (key: string) => RosterEntry;
   conflicts: Map<string, string[]>;
+}
+
+/** What both panes draw from and change. */
+export interface PlanView extends ShownPlan {
   /** The character picked up, waiting for a slot. */
   held: string | null;
   hold: (key: string | null) => void;
@@ -154,10 +158,8 @@ function slotButton(view: PlanView, stage: string, index: number): HTMLElement {
   return node;
 }
 
-/** One row per stage number; a choice stage's sides share a row. */
-function stageRow(view: PlanView, number: string, sides: Stage[]): HTMLElement {
-  const stage = chosenSide(view.plan, number, sides);
-  const row = el('li', 'endgame-stage');
+/** A stage's kind, weaknesses and boss. */
+export function stageInfo(stage: Stage): HTMLElement {
   const info = el('div', 'endgame-stage-info');
   info.append(
     el('span', 'endgame-kind', stage.kind === 'normal' ? 'Normal' : 'Elite or boss'),
@@ -166,9 +168,16 @@ function stageRow(view: PlanView, number: string, sides: Stage[]): HTMLElement {
   if (stage.kind === 'elite' || stage.boss) {
     info.appendChild(el('span', 'endgame-boss', `Boss: ${stage.boss ?? 'not announced'}`));
   }
+  return info;
+}
+
+/** One row per stage number; a choice stage's sides share a row. */
+function stageRow(view: PlanView, number: string, sides: Stage[]): HTMLElement {
+  const stage = chosenSide(view.plan, number, sides);
+  const row = el('li', 'endgame-stage');
   const slots = el('div', 'endgame-slots');
   for (let i = 0; i < slotsOf(view.plan, stage.id).length; i++) slots.appendChild(slotButton(view, stage.id, i));
-  row.append(el('h3', 'endgame-stage-name', `Stage ${stage.id}`), info);
+  row.append(el('h3', 'endgame-stage-name', `Stage ${stage.id}`), stageInfo(stage));
 
   if (sides.length > 1) {
     const choice = fieldset('endgame-sides', `Stage ${number} side`);

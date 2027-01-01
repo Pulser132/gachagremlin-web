@@ -2471,3 +2471,40 @@ button.endgame-tile {
   width: 100%;
   text-align: center;
 }
+
+/* Endgame: the Board */
+.endgame-views {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.endgame-strip li {
+  width: 96px;
+}
+
+.endgame-grid.endgame-strip {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.endgame-board .endgame-stage-list {
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+}
+
+.endgame-board .endgame-stage {
+  align-content: start;
+}
+
+.endgame-board .endgame-slots {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.endgame-board .endgame-slots li > * {
+  height: 100%;
+}
+
+.endgame-board .endgame-cones {
+  margin-bottom: 1rem;
+}

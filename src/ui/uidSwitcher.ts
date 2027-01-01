@@ -120,8 +120,13 @@ function openDeleteDialog(game: GameKey, uid: string, nickname: string | undefin
   });
 }
 
-/** Renders the account switcher for `game`, or null when nothing is stored. */
-export function renderUidSwitcher(game: GameKey, onChange: () => void): HTMLElement | null {
+/** Renders the account switcher for `game`, or null when nothing is stored.
+ * `switchOnly` leaves out Rename and Remove, for a view that changes nothing. */
+export function renderUidSwitcher(
+  game: GameKey,
+  onChange: () => void,
+  { switchOnly = false } = {},
+): HTMLElement | null {
   const accounts = listAccounts(game);
   if (accounts.length === 0) return null;
 
@@ -146,6 +151,7 @@ export function renderUidSwitcher(game: GameKey, onChange: () => void): HTMLElem
     // on the next sync, and cloud pulls won't yank it (fill-if-absent).
   });
   wrap.appendChild(select);
+  if (switchOnly) return wrap;
 
   const active = accounts.find((a) => a.uid === activeUid) ?? accounts[0];
 
