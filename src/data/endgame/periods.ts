@@ -81,26 +81,31 @@ export function serverUnix(walltime: string, region: Region): number {
 export interface ShownPeriod {
   number: number;
   record: PeriodRecord | null;
-  status: 'upcoming' | 'running';
+  status: 'upcoming' | 'running' | 'ended';
 }
 
-/** The first period, in record order, that hasn't ended on the region's server.
- * A record with no dates is placed by counting on from the one before it; the
- * counted dates are for this only and are never shown. */
+/** The first period that hasn't ended on the region's server. Periods with no
+ * record, and records with no dates, are placed by counting six weeks at a time
+ * from the dated ones before them, however far that goes; the counted dates are
+ * for this only and are never shown. */
 export function selectPeriod(records: PeriodRecord[], region: Region, nowMs: number): ShownPeriod {
   const now = nowMs / 1000;
+  const byNumber = new Map(records.map((r) => [r.number, r]));
+  // A later period having started ends those before it, whatever their dates.
+  const started = Math.max(
+    0,
+    ...records.filter((r) => r.start && now >= serverUnix(r.start, region)).map((r) => r.number),
+  );
   let previousEnd: number | null = null;
-  for (const [i, record] of records.entries()) {
-    const start: number | null = record.start ? serverUnix(record.start, region) : previousEnd;
-    const end: number | null = record.end
+  // Ends: past the records, counted periods either move past now or have no dates.
+  for (let number = 1; ; number++) {
+    const record = byNumber.get(number) ?? null;
+    const start: number | null = record?.start ? serverUnix(record.start, region) : previousEnd;
+    const end: number | null = record?.end
       ? serverUnix(record.end, region)
       : start === null ? null : start + SIX_WEEKS_SECONDS;
     previousEnd = end;
-    // A later period having started ends this one, even with no dates of its own.
-    const superseded = records.slice(i + 1).some((r) => r.start && now >= serverUnix(r.start, region));
-    if (superseded || (end !== null && now >= end)) continue;
-    return { number: record.number, record, status: start !== null && now >= start ? 'running' : 'upcoming' };
+    if (number < started || (end !== null && now >= end)) continue;
+    return { number, record, status: start !== null && now >= start ? 'running' : 'upcoming' };
   }
-  // Counting further past the last record is the rollover work (#125).
-  return { number: (records.at(-1)?.number ?? 0) + 1, record: null, status: 'running' };
 }

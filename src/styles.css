@@ -2134,6 +2134,30 @@ select {
   margin: 0;
 }
 
+/* The note on set-aside stages takes a line of its own. */
+.endgame-setaside {
+  flex-basis: 100%;
+  font-size: 0.85rem;
+}
+
+.endgame-planbar .endgame-account {
+  margin: 0;
+}
+
+.endgame-player {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 0.2rem;
+  text-align: center;
+  font-size: 0.85rem;
+}
+
+.endgame-build {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
 .endgame-counts {
   font-family: var(--font-mono);
   font-size: 0.85rem;
@@ -2299,10 +2323,12 @@ select {
   object-fit: cover;
 }
 
+.endgame-player.rarity-5 .endgame-face,
 .endgame-tile.rarity-5 .endgame-face {
   box-shadow: inset 0 -3px var(--rarity-5);
 }
 
+.endgame-player.rarity-4 .endgame-face,
 .endgame-tile.rarity-4 .endgame-face {
   box-shadow: inset 0 -3px var(--rarity-4);
 }

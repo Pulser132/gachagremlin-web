@@ -36,6 +36,12 @@ your server region: bans, dates and the 12 stages. Periods are hand-added record
 section `confirmed` to drop its "Preview, may change" label (stages also need their
 own `stages` list; period one's borrowed layout is always a Preview).
 
+With no record for the running period, its number is counted on from the latest dated
+one, six weeks at a time, and bans aren't checked. A **Plan** picker appears once the
+next period has a record or a past one has a Plan; ended Plans are read-only and show
+who played which stage. If a record arrives with a different stage layout, what was on
+the missing stages is set aside: kept, but not counted.
+
 Each account keeps one Plan per period: a Challenge team of 24 and who plays each
 stage, set by buttons or by dragging and saved as you go. Broken rules show as
 Conflicts and nothing is blocked; one that rests on a rule the official post doesn't

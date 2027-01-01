@@ -57,6 +57,20 @@ export function slotsOf(plan: Plan, stageId: string): Slots {
   return plan.stages[stageId] ?? Array<string | null>(STAGE_SIZE).fill(null);
 }
 
+/** Stages with someone on them that the layout no longer has, in stage order.
+ * They stay in the Plan but don't count toward anything. */
+export function setAsideStages(
+  plan: Plan,
+  layout: readonly Stage[] = DEFAULT_STAGES,
+): { id: string; keys: string[] }[] {
+  const ids = new Set(layout.map((stage) => stage.id));
+  return Object.entries(plan.stages)
+    .filter(([id]) => !ids.has(id))
+    .map(([id, slots]) => ({ id, keys: slots.filter((k): k is string => !!k) }))
+    .filter(({ keys }) => keys.length > 0)
+    .sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true }));
+}
+
 export function addToTeam(plan: Plan, key: string): Plan {
   return plan.team.includes(key) ? plan : { ...plan, team: [...plan.team, key] };
 }

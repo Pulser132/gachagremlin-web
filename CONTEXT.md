@@ -158,7 +158,7 @@ _Avoid_: Unequipped Light Cone (one held by nobody)
 - `src/data/source.ts` — `EventSource` / `BannerSource`: the fetch-layer seam
   a future bot-backed source could implement instead of `WikiSource`.
 - `src/data/endgame/` — Challenge period records and which period to show (rendered
-  by `src/ui/endgameView.ts`), each account's imported Roster and Hand marks (shown by
+  by `src/ui/endgameView.ts`, an ended period's Plan by `pastPlan.ts`), each account's imported Roster and Hand marks (shown by
   `src/ui/rosterPane.ts`), the rules and storage of each Plan (`plan.ts`, `planStore.ts`;
   its panes are `src/ui/planPanes.ts`), the Unused Light Cones of a period
   (`unusedCones.ts`, shown by `src/ui/unusedConesPanel.ts`), and the generated character and Light Cone lists.

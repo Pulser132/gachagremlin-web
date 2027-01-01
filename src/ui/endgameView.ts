@@ -1,13 +1,21 @@
 /** The Star Rail Endgame tab: its header and the Roster, Challenge team and
  * Stages panes, or a start panel in place of the last two when there is no
- * account. */
-import { ASSUMED_RULES, serverUnix, type ShownPeriod, type Stage } from '../data/endgame/periods.ts';
+ * account. A past period's Plan is shown read-only instead. */
+import {
+  ASSUMED_RULES,
+  PERIOD_RECORDS,
+  serverUnix,
+  type PeriodRecord,
+  type ShownPeriod,
+  type Stage,
+} from '../data/endgame/periods.ts';
 import {
   addToTeam,
   conflicts,
   filledSlots,
   copyOf,
   removeFromTeam,
+  setAsideStages,
   stagesWith,
   TEAM_SIZE,
   totalSlots,
@@ -15,7 +23,7 @@ import {
   withPaths,
   type Plan,
 } from '../data/endgame/plan.ts';
-import { loadPlan, savePlan } from '../data/endgame/planStore.ts';
+import { loadPlan, pastPlanPeriods, savePlan } from '../data/endgame/planStore.ts';
 import { rosterEntries, type RosterEntry, type RosterFilters } from '../data/endgame/roster.ts';
 import { isUid, UID_HINT } from '../data/endgame/rosterImport.ts';
 import { loadMarks, loadRoster, setMark } from '../data/endgame/rosterStore.ts';
@@ -24,9 +32,11 @@ import { ensureAccount, getActiveAccount } from '../data/wishes/store.ts';
 import type { Region } from '../types.ts';
 import { button, el, fieldset, radio } from './dom.ts';
 import { formatAbsolute } from './format.ts';
+import { pastPlanPane } from './pastPlan.ts';
 import { openRosterImportDialog } from './rosterImportDialog.ts';
 import { stagesPane, teamPane } from './planPanes.ts';
 import { createRosterFilters, renderRosterPane, type TeamPick } from './rosterPane.ts';
+import { renderUidSwitcher } from './uidSwitcher.ts';
 import { unusedConesPanel } from './unusedConesPanel.ts';
 
 const PREVIEW = 'Preview, may change';
@@ -36,6 +46,8 @@ const PLANNED_DIFFICULTY = 4;
 
 /** What the player has picked on the tab, kept across redraws. */
 export interface EndgameState {
+  /** The period picked; null is the current one, which the tab opens on. */
+  viewing: number | null;
   difficulty: number;
   filters: RosterFilters;
   /** The character picked up, waiting for a slot. */
@@ -55,7 +67,7 @@ export interface EndgameState {
 
 export function createEndgameState(): EndgameState {
   return {
-    difficulty: PLANNED_DIFFICULTY, filters: createRosterFilters(), held: null, pane: 'roster',
+    viewing: null, difficulty: PLANNED_DIFFICULTY, filters: createRosterFilters(), held: null, pane: 'roster',
     unsaved: new Map(), undo: null, markFailed: false, conesOpen: false,
   };
 }
@@ -224,12 +236,82 @@ function paneTabs(state: EndgameState, plan: Plan, layout: Stage[] | undefined, 
   return nav;
 }
 
-/** `onChange` redraws the tab after the account, its Roster or its Plan changes. */
+const STATUS = { running: 'Current', upcoming: 'Upcoming', ended: 'Ended' };
+
+/** The current period, the next once it has a record, and past ones with a
+ * Plan for this account, including one the browser has yet to store. */
+function periodChoices(
+  current: ShownPeriod,
+  records: PeriodRecord[],
+  uid: string | null,
+  unsaved: ReadonlyMap<string, Plan>,
+): ShownPeriod[] {
+  const recordOf = (number: number) => records.find((r) => r.number === number) ?? null;
+  const next = recordOf(current.number + 1);
+  const past = new Set(uid ? pastPlanPeriods(uid, current.number) : []);
+  for (const [key, plan] of unsaved) {
+    if (key === `${uid}:${plan.period}` && plan.period < current.number) past.add(plan.period);
+  }
+  return [
+    current,
+    ...(next ? [{ number: next.number, record: next, status: 'upcoming' as const }] : []),
+    ...[...past]
+      .sort((a, b) => b - a)
+      .map((number) => ({ number, record: recordOf(number), status: 'ended' as const })),
+  ];
+}
+
+function planPicker(
+  choices: ShownPeriod[],
+  shown: ShownPeriod,
+  onPick: (number: number) => void,
+): HTMLElement {
+  const label = el('label', 'endgame-picker', 'Plan ');
+  const select = el('select', 'endgame-select');
+  select.setAttribute('aria-label', 'Plan');
+  const current = choices[0].number;
+  for (const { number } of choices) {
+    const tag = number > current ? ' (next)' : number < current ? ' (past)' : '';
+    const option = el('option', '', `Period ${number}${tag}`);
+    option.value = String(number);
+    select.appendChild(option);
+  }
+  select.value = String(shown.number);
+  select.addEventListener('change', () => onPick(Number(select.value)));
+  label.appendChild(select);
+  return label;
+}
+
+/** Says which stages of the Plan the period's layout no longer has. */
+function setAsideNote(plan: Plan, layout: Stage[] | undefined, entry: (key: string) => RosterEntry): HTMLElement | null {
+  const stages = setAsideStages(plan, layout);
+  if (!stages.length) return null;
+  const list = stages.map(({ id, keys }) => `Stage ${id}: ${keys.map((key) => entry(key).name).join(', ')}.`);
+  return el(
+    'p',
+    'endgame-setaside',
+    `Set aside, as this period has no such stage (still saved, not counted as uses): ${list.join(' ')}`,
+  );
+}
+
+function summaryBar(period: ShownPeriod, region: Region, picker: HTMLElement | null): HTMLElement {
+  const summary = el('div', 'endgame-summary');
+  if (picker) summary.appendChild(picker);
+  summary.appendChild(el('strong', 'endgame-period', `Period ${period.number} · ${STATUS[period.status]}`));
+  // Bans mean nothing once a period is over.
+  if (period.status !== 'ended') summary.appendChild(el('span', 'endgame-bans', bansLine(period)));
+  summary.appendChild(el('span', 'endgame-dates', datesLine(period, region)));
+  return summary;
+}
+
+/** `current` is the period running or coming up in the player's region, and
+ * `records` is where the next and past ones are looked up. `onChange` redraws the tab after the account, its Roster or its Plan changes. */
 export function renderEndgameView(
-  period: ShownPeriod,
+  current: ShownPeriod,
   region: Region,
   state: EndgameState,
   onChange: () => void = () => {},
+  records: PeriodRecord[] = PERIOD_RECORDS,
 ): HTMLElement {
   const view = el('div', 'endgame');
 
@@ -243,7 +325,20 @@ export function renderEndgameView(
   const placeholder = el('p', 'endgame-placeholder empty');
   const uid = getActiveAccount('hsr')?.uid ?? null;
   const roster = uid ? loadRoster(uid) : null;
+  const choices = periodChoices(current, records, uid, state.unsaved);
+  let period = choices.find((c) => c.number === state.viewing);
+  if (!period) {
+    period = current;
+    state.viewing = null;
+  }
   const { record } = period;
+  const picker = choices.length > 1
+    ? planPicker(choices, period, (number) => {
+        state.viewing = number === current.number ? null : number;
+        state.held = null;
+        onChange();
+      })
+    : null;
 
   // A Plan the browser refused to store stays on screen until it is stored.
   const planKey = `${uid}:${period.number}`;
@@ -253,6 +348,25 @@ export function renderEndgameView(
   const entries = rosterEntries(roster?.characters ?? null, record, marks, plan?.paths);
   const byKey = new Map(entries.map((e) => [e.key, e]));
   const entry = (key: string) => byKey.get(key) ?? unknownEntry(key);
+
+  // Only a period with a Plan can be picked once it has ended.
+  if (period.status === 'ended') {
+    state.held = null;
+    state.undo = null;
+    const bar = el('div', 'endgame-planbar');
+    const switcher = renderUidSwitcher('hsr', onChange);
+    if (switcher) {
+      const account = el('div', 'endgame-account');
+      account.appendChild(switcher);
+      bar.appendChild(account);
+    }
+    if (unsaved) bar.appendChild(unsavedAlert('Plan'));
+    const note = setAsideNote(plan!, record?.stages, entry);
+    if (note) bar.appendChild(note);
+    const pane = pastPlanPane(plan!, record?.stages, entry, roster?.characters ?? []);
+    view.append(modes, summaryBar(period, region, picker), bar, pane);
+    return view;
+  }
   // A Plan saved before Paths were kept gets them now, before an import can
   // change them. Not an edit, so its time stays.
   if (plan && !unsaved) {
@@ -326,6 +440,8 @@ export function renderEndgameView(
     };
     const preview = record?.stages && record.confirmed?.stages ? null : PREVIEW;
     bar.appendChild(el('p', 'endgame-counts', countsLine(plan, record?.stages, found)));
+    const note = setAsideNote(plan, record?.stages, entry);
+    if (note) bar.appendChild(note);
     if (unsaved) bar.appendChild(unsavedAlert('Plan'));
     if (state.markFailed) bar.appendChild(unsavedAlert('Hand mark'));
     const { undo } = state;
@@ -363,14 +479,7 @@ export function renderEndgameView(
     );
   }
 
-  const summary = el('div', 'endgame-summary');
-  summary.append(
-    el('strong', 'endgame-period', `Period ${period.number} · ${period.status === 'running' ? 'Current' : 'Upcoming'}`),
-    el('span', 'endgame-bans', bansLine(period)),
-    el('span', 'endgame-dates', datesLine(period, region)),
-  );
-
-  view.append(modes, difficulty, summary, assumedNote(), bar, placeholder, edit);
+  view.append(modes, difficulty, summaryBar(period, region, picker), assumedNote(), bar, placeholder, edit);
   if (tabs) view.appendChild(tabs);
   return view;
 }

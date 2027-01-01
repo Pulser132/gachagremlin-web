@@ -42,15 +42,27 @@ const coneName = ({ id, name }: RosterLightCone) => listedCone(id)?.name ?? name
 /** The list's values take over from the import's once it has the character. */
 const formOf = (id: number) => CHARACTERS.find((c) => c.id === id);
 
+/** The imported character behind an entry. The import has one Path of
+ * Trailblazer and March 7th; the others' builds are unknown. */
+export function importedForm(
+  entry: RosterEntry,
+  imported: readonly RosterCharacter[],
+): RosterCharacter | undefined {
+  return imported.find((c) => keyOf(c.id) === entry.key && (formOf(c.id) ?? c).path === entry.path);
+}
+
+export function coneLine(cone: RosterLightCone): string {
+  return `${coneName(cone)} S${cone.superimposition}, Lv. ${cone.level}`;
+}
+
 /** What a Challenge team character brings, as far as the Roster says. */
 function holds(entry: RosterEntry, copy: Copy, imported: readonly RosterCharacter[]): string {
   if (copy !== 'own') return LOANS[copy];
   if (!entry.owned) return 'not owned';
-  // The import has one Path of Trailblazer and March 7th; the others' are unknown.
-  const match = imported.find((c) => keyOf(c.id) === entry.key && (formOf(c.id) ?? c).path === entry.path);
+  const match = importedForm(entry, imported);
   if (!match) return 'Light Cone unknown';
   const cone = match.lightCone;
-  return cone ? `${coneName(cone)} S${cone.superimposition}, Lv. ${cone.level}` : 'nothing equipped';
+  return cone ? coneLine(cone) : 'nothing equipped';
 }
 
 /** `imported` is null with no import; `plan` is only read for the takers. */

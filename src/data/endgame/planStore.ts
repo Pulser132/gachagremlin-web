@@ -42,6 +42,14 @@ export function hasPlans(uid: string): boolean {
   return Object.keys(loadPlans(uid)).length > 0;
 }
 
+/** Periods before `current` with a Challenge team saved, newest first. */
+export function pastPlanPeriods(uid: string, current: number): number[] {
+  return Object.keys(loadPlans(uid))
+    .map(Number)
+    .filter((period) => period < current && loadPlan(uid, period).team.length > 0)
+    .sort((a, b) => b - a);
+}
+
 /** False if the browser couldn't store it. */
 export function savePlan(uid: string, plan: Plan, now: () => number = Date.now): boolean {
   return writePlans(uid, { ...loadPlans(uid), [plan.period]: { ...plan, editedAt: now() } });

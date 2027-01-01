@@ -17,7 +17,7 @@ function initials(name: string): string {
 }
 
 /** Initials, covered by the portrait when the site has one that loads. */
-function face(entry: RosterEntry): HTMLElement {
+export function face(entry: RosterEntry): HTMLElement {
   const box = el('span', 'endgame-face');
   box.appendChild(el('span', '', initials(entry.name)));
   const url =
