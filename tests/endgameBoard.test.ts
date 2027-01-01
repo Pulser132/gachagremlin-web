@@ -114,6 +114,14 @@ describe('the Board', () => {
     expect($('select[aria-label="Switch account (UID)"]')).not.toBeNull();
   });
 
+  it('keeps the account switcher at a Difficulty with nothing announced', () => {
+    state.difficulty = 2;
+    mount();
+    expect($('.endgame-account').closest('[hidden]')).toBeNull();
+    expect($('.endgame-counts').closest('[hidden]')).not.toBeNull();
+    expect($('.endgame-board').hidden).toBe(true);
+  });
+
   it('lists Unused Light Cones', () => {
     expect($('.endgame-cones summary').textContent).toBe('Unused Light Cones');
   });

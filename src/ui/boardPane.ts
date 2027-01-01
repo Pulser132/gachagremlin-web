@@ -1,5 +1,5 @@
 /** The Endgame tab's Board: the Plan view-only, as a team strip and a card per
- * stage. Nothing here can be pressed or dragged. */
+ * stage. Nothing here changes the Plan. */
 import { chosenSide, copyOf, slotsOf, stagesByNumber, uses } from '../data/endgame/plan.ts';
 import type { Stage } from '../data/endgame/periods.ts';
 import { el } from './dom.ts';

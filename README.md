@@ -54,6 +54,9 @@ survive a new one.
 characters the period bans, grouped by the Light Cone's Path, with the Challenge team
 characters who could take them.
 
+**Board**, beside **Edit**, shows the same Plan view-only: the Challenge team, then a card
+per stage. Accounts and Plans can still be switched, and Unused Light Cones opened.
+
 ## Wish tracker
 
 The **Wishes** tab (next to Events) tracks pity, 50/50 status, and full pull history for

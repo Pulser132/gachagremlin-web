@@ -36,7 +36,7 @@ import { boardPane } from './boardPane.ts';
 import { formatAbsolute } from './format.ts';
 import { pastPlanPane } from './pastPlan.ts';
 import { openRosterImportDialog } from './rosterImportDialog.ts';
-import { stagesPane, teamPane, type ShownPlan } from './planPanes.ts';
+import { group, stagesPane, teamPane, toggle, type ShownPlan } from './planPanes.ts';
 import { createRosterFilters, renderRosterPane, type TeamPick } from './rosterPane.ts';
 import { renderUidSwitcher } from './uidSwitcher.ts';
 import { unusedConesPanel } from './unusedConesPanel.ts';
@@ -248,19 +248,15 @@ function paneTabs(state: EndgameState, plan: Plan, layout: Stage[] | undefined, 
 }
 
 function viewSwitch(state: EndgameState, onChange: () => void): HTMLElement {
-  const group = el('div', 'endgame-views');
-  group.setAttribute('role', 'group');
-  group.setAttribute('aria-label', 'View');
-  for (const [view, label] of [['edit', 'Edit'], ['board', 'Board']] as const) {
-    const node = button(label, 'endgame-show', () => {
+  const views = [['edit', 'Edit'], ['board', 'Board']] as const;
+  const buttons = views.map(([view, label]) =>
+    toggle(label, state.view === view, () => {
       state.view = view;
       state.held = null;
       onChange();
-    });
-    node.setAttribute('aria-pressed', String(state.view === view));
-    group.appendChild(node);
-  }
-  return group;
+    }),
+  );
+  return group('endgame-views', 'View', buttons);
 }
 
 const STATUS = { running: 'Current', upcoming: 'Upcoming', ended: 'Ended' };
@@ -480,9 +476,10 @@ export function renderEndgameView(
     const bar = planBar(shown);
     const account = el('div', 'endgame-account');
     account.appendChild(renderUidSwitcher('hsr', onChange, { switchOnly: true })!);
-    bar.prepend(account);
     const pane = boardPane(shown, layoutPreview(record), unusedCones(plan));
-    bar.hidden = pane.hidden = !planned;
+    // The account can be switched at any Difficulty.
+    for (const node of [...bar.children, pane]) (node as HTMLElement).hidden = !planned;
+    bar.prepend(account);
     view.append(...header, bar, placeholder, pane);
     return view;
   }

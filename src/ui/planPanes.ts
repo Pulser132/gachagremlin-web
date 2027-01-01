@@ -41,13 +41,13 @@ export interface PlanView extends ShownPlan {
   mark: (key: string, owned: boolean) => void;
 }
 
-function toggle(label: string, pressed: boolean, onPress: () => void): HTMLButtonElement {
+export function toggle(label: string, pressed: boolean, onPress: () => void): HTMLButtonElement {
   const node = button(label, 'endgame-show', onPress);
   node.setAttribute('aria-pressed', String(pressed));
   return node;
 }
 
-function group(className: string, label: string, buttons: HTMLElement[]): HTMLElement {
+export function group(className: string, label: string, buttons: HTMLElement[]): HTMLElement {
   const node = el('div', className);
   node.setAttribute('role', 'group');
   node.setAttribute('aria-label', label);
