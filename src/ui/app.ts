@@ -315,7 +315,7 @@ export function mountApp(root: HTMLElement): void {
       savePref(VIEW_PREF_KEY, view);
     }
     if (view !== 'timeline' || lastHide?.game !== game) lastHide = null;
-    if (view !== 'endgame') endgameState.viewing = null; // the tab opens on the current period
+    if (view !== 'endgame') endgameState.viewing = endgameState.shared = null; // the tab opens on the current Plan
     if (view !== 'timeline') timelineRestore = null; // a render that never reached the Timeline must not leak its restore into a later one
     // Set on <html>, not #app: the per-game accent/geometry tokens it drives
     // (src/styles.css) need to reach the import dialog too, which is

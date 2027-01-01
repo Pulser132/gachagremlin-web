@@ -52,7 +52,7 @@ export function keyOf(id: number): string {
 }
 
 /** Lowest id first, so the original Path leads. */
-function formsByKey(imported: readonly RosterCharacter[]): Map<string, Form[]> {
+export function formsByKey(imported: readonly RosterCharacter[]): Map<string, Form[]> {
   const forms = new Map<number, Form>();
   for (const entry of CHARACTERS) forms.set(entry.id, { ...entry, listed: true });
   for (const { id, name, path, element, rarity } of imported) {

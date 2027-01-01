@@ -44,7 +44,7 @@ function openClearDialog(uid: string, onChange: () => void): void {
   });
 }
 
-function accountBar(uid: string, roster: Roster | null, owned: number, onChange: () => void): HTMLElement {
+export function accountBar(uid: string, roster: Roster | null, owned: number, onChange: () => void): HTMLElement {
   const bar = el('div', 'endgame-account');
   const switcher = renderUidSwitcher('hsr', onChange);
   if (switcher) bar.appendChild(switcher);
@@ -80,18 +80,17 @@ export interface TeamPick {
   toggle: (key: string) => void;
 }
 
-/** `uid` and `team` are null with no account. `filters` is updated in place. */
+/** `account` is the line above the filters, saying whose Roster this is; it
+ * and `team` are null with no account. `filters` is updated in place. */
 export function renderRosterPane(
-  uid: string | null,
-  roster: Roster | null,
+  account: HTMLElement | null,
   entries: RosterEntry[],
   filters: RosterFilters,
   team: TeamPick | null,
-  onChange: () => void,
 ): HTMLElement {
   const pane = el('section', 'endgame-pane endgame-roster');
   pane.appendChild(el('h2', '', 'Roster'));
-  if (uid) pane.appendChild(accountBar(uid, roster, entries.filter((e) => e.owned).length, onChange));
+  if (account) pane.appendChild(account);
 
   const grid = el('ul', 'endgame-grid');
   const none = el('p', 'endgame-roster-none empty', 'No characters match these filters.');

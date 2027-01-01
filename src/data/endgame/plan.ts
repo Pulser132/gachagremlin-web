@@ -57,6 +57,16 @@ export function slotsOf(plan: Plan, stageId: string): Slots {
   return plan.stages[stageId] ?? Array<string | null>(STAGE_SIZE).fill(null);
 }
 
+/** Stored or pasted stages, each made four places holding a key or nobody. */
+export function readStages(raw: unknown, isKey: (value: unknown) => value is string): Record<string, Slots> {
+  return Object.fromEntries(
+    Object.entries(raw && typeof raw === 'object' ? raw : {}).map(([id, slots]): [string, Slots] => [
+      id,
+      Array.from({ length: STAGE_SIZE }, (_, i) => (Array.isArray(slots) && isKey(slots[i]) ? slots[i] : null)),
+    ]),
+  );
+}
+
 /** Stages with someone on them that the layout no longer has, in stage order.
  * They stay in the Plan but don't count toward anything. */
 export function setAsideStages(

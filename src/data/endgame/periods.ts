@@ -6,9 +6,12 @@ import type { Region } from '../../types.ts';
 import { GAME_CONFIGS } from '../wiki/games.ts';
 import { toUnix } from '../wiki/times.ts';
 
-export type Path =
-  | 'Destruction' | 'The Hunt' | 'Erudition' | 'Harmony' | 'Nihility'
-  | 'Preservation' | 'Abundance' | 'Remembrance' | 'Elation' | 'Finality';
+export const PATHS = [
+  'Destruction', 'The Hunt', 'Erudition', 'Harmony', 'Nihility',
+  'Preservation', 'Abundance', 'Remembrance', 'Elation', 'Finality',
+] as const;
+
+export type Path = (typeof PATHS)[number];
 
 export type Element = 'Physical' | 'Fire' | 'Ice' | 'Lightning' | 'Wind' | 'Quantum' | 'Imaginary';
 

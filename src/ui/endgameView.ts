@@ -1,7 +1,8 @@
 /** The Star Rail Endgame tab: its header and the Roster, Challenge team and
  * Stages panes, or a start panel in place of the last two when there is no
  * account. The Board shows the same Plan view-only, and a past period's Plan is
- * always read-only. */
+ * always read-only. A Shared roster is planned for the same way, as a Custom
+ * plan. */
 import {
   ASSUMED_RULES,
   PERIOD_RECORDS,
@@ -28,16 +29,25 @@ import { loadPlan, pastPlanPeriods, savePlan } from '../data/endgame/planStore.t
 import { rosterEntries, type RosterEntry, type RosterFilters } from '../data/endgame/roster.ts';
 import { isUid, UID_HINT } from '../data/endgame/rosterImport.ts';
 import { loadMarks, loadRoster, setMark } from '../data/endgame/rosterStore.ts';
+import { loadShared, sharedOwner, type SharedRoster } from '../data/endgame/sharedStore.ts';
+import { planText, rosterText } from '../data/endgame/sharing.ts';
 import { unusedLightCones } from '../data/endgame/unusedCones.ts';
 import { ensureAccount, getActiveAccount } from '../data/wishes/store.ts';
 import type { Region } from '../types.ts';
-import { button, el, fieldset, radio } from './dom.ts';
+import { button, characterCount, el, fieldset, radio } from './dom.ts';
 import { boardPane } from './boardPane.ts';
 import { formatAbsolute } from './format.ts';
 import { pastPlanPane } from './pastPlan.ts';
 import { openRosterImportDialog } from './rosterImportDialog.ts';
 import { group, stagesPane, teamPane, toggle, type ShownPlan } from './planPanes.ts';
-import { createRosterFilters, renderRosterPane, type TeamPick } from './rosterPane.ts';
+import { accountBar, createRosterFilters, renderRosterPane, type TeamPick } from './rosterPane.ts';
+import {
+  openCopyDialog,
+  openPastePlanDialog,
+  openPasteRosterDialog,
+  openRemoveSharedDialog,
+  openRenameSharedDialog,
+} from './sharingDialogs.ts';
 import { renderUidSwitcher } from './uidSwitcher.ts';
 import { unusedConesPanel } from './unusedConesPanel.ts';
 
@@ -46,7 +56,8 @@ const DIFFICULTIES = [1, 2, 3, 4];
 /** The only Difficulty with anything announced about it. */
 const PLANNED_DIFFICULTY = 4;
 
-const planKeyOf = (uid: string | null, period: number) => `${uid}:${period}`;
+/** `owner` is whose Plans these are: a UID, or a Shared roster's `sharedOwner`. */
+const planKeyOf = (owner: string | null, period: number) => `${owner}:${period}`;
 
 /** The label for a layout that may still change, or null. */
 function layoutPreview(record: PeriodRecord | null): string | null {
@@ -57,15 +68,17 @@ function layoutPreview(record: PeriodRecord | null): string | null {
 export interface EndgameState {
   /** The period picked; null is the current one, which the tab opens on. */
   viewing: number | null;
+  /** The Shared roster being planned for; null is the player's own account. */
+  shared: string | null;
   difficulty: number;
   filters: RosterFilters;
   /** The character picked up, waiting for a slot. */
-  held: { uid: string; key: string } | null;
+  held: { owner: string; key: string } | null;
   /** Editing the Plan, or the view-only Board. */
   view: 'edit' | 'board';
   /** The pane a narrow screen shows. */
   pane: 'roster' | 'team' | 'stages';
-  /** Plans the browser refused to store, by `uid:period`. */
+  /** Plans the browser refused to store, by `owner:period`. */
   unsaved: Map<string, Plan>;
   /** The last removal from a Challenge team, until that Plan changes again.
    * `editedAt` is that edit, so a later one from a sync drops it. */
@@ -78,7 +91,7 @@ export interface EndgameState {
 
 export function createEndgameState(): EndgameState {
   return {
-    viewing: null, difficulty: PLANNED_DIFFICULTY, filters: createRosterFilters(), held: null, view: 'edit', pane: 'roster',
+    viewing: null, shared: null, difficulty: PLANNED_DIFFICULTY, filters: createRosterFilters(), held: null, view: 'edit', pane: 'roster',
     unsaved: new Map(), undo: null, markFailed: false, conesOpen: false,
   };
 }
@@ -115,7 +128,7 @@ function assumedNote(): HTMLElement {
 }
 
 /** What a player with no account gets instead of the team and stages. */
-function startPanel(onChange: () => void): HTMLElement {
+function startPanel(onChange: () => void, onPasteRoster: () => void): HTMLElement {
   const panel = el('section', 'endgame-start');
   const form = el('form', 'endgame-start-uid');
   const label = el('label', '', 'UID ');
@@ -143,6 +156,8 @@ function startPanel(onChange: () => void): HTMLElement {
     el('p', '', 'Type your UID, or import your Roster from HoYoLAB.'),
     form,
     button('Import a roster', 'import-button', () => openRosterImportDialog(onChange)),
+    el('p', '', "Or plan for another player with the roster they copied for you. That needs no UID."),
+    button('Paste a roster', 'uid-action', onPasteRoster),
   );
   return panel;
 }
@@ -262,19 +277,19 @@ function viewSwitch(state: EndgameState, onChange: () => void): HTMLElement {
 const STATUS = { running: 'Current', upcoming: 'Upcoming', ended: 'Ended' };
 
 /** The current period, the next once it has a record, and past ones with a
- * Plan for this account, including one the browser has yet to store. */
+ * Plan for this owner, including one the browser has yet to store. */
 function periodChoices(
   current: ShownPeriod,
   records: PeriodRecord[],
-  uid: string | null,
+  owner: string | null,
   unsaved: ReadonlyMap<string, Plan>,
 ): ShownPeriod[] {
   const recordOf = (number: number) => records.find((r) => r.number === number) ?? null;
   const next = recordOf(current.number + 1);
-  const past = new Set(uid ? pastPlanPeriods(uid, current.number) : []);
+  const past = new Set(owner ? pastPlanPeriods(owner, current.number) : []);
   for (const [key, plan] of unsaved) {
     const ended = plan.period < current.number && plan.team.length > 0;
-    if (ended && key === planKeyOf(uid, plan.period)) past.add(plan.period);
+    if (ended && key === planKeyOf(owner, plan.period)) past.add(plan.period);
   }
   return [
     current,
@@ -285,25 +300,70 @@ function periodChoices(
   ];
 }
 
+const PASTE_ROSTER = 'paste';
+
+/** The player's own periods, then each Shared roster's, and pasting another.
+ * That comes last so that arrowing through the list doesn't stop on it. */
 function planPicker(
-  choices: ShownPeriod[],
-  shown: ShownPeriod,
-  onPick: (number: number) => void,
+  own: ShownPeriod[],
+  custom: { shared: SharedRoster; periods: ShownPeriod[] }[],
+  picked: { shared: string | null; number: number },
+  onPick: (shared: string | null, number: number) => void,
+  onPasteRoster: () => void,
 ): HTMLElement {
   const label = el('label', 'endgame-picker', 'Plan ');
   const select = el('select', 'endgame-select');
   select.setAttribute('aria-label', 'Plan');
-  const current = choices[0].number;
-  for (const { number } of choices) {
+  const current = own[0].number;
+  const valueOf = (shared: string | null, number: number) => (shared ? `${shared}/${number}` : String(number));
+  const option = (value: string, text: string) => {
+    const node = el('option', '', text);
+    node.value = value;
+    return node;
+  };
+  const periodOption = (number: number, shared: SharedRoster | null) => {
     const tag = number > current ? ' (next)' : number < current ? ' (past)' : '';
-    const option = el('option', '', `Period ${number}${tag}`);
-    option.value = String(number);
-    select.appendChild(option);
+    const name = shared ? `${shared.name} · ` : '';
+    return option(valueOf(shared?.id ?? null, number), `${name}Period ${number}${tag}`);
+  };
+
+  select.append(...own.filter((p) => p.number >= current).map((p) => periodOption(p.number, null)));
+  for (const { shared, periods } of custom) {
+    const optgroup = el('optgroup');
+    optgroup.label = `Custom plan: ${shared.name}`;
+    optgroup.append(...periods.map((p) => periodOption(p.number, shared)));
+    select.appendChild(optgroup);
   }
-  select.value = String(shown.number);
-  select.addEventListener('change', () => onPick(Number(select.value)));
+  select.append(...own.filter((p) => p.number < current).map((p) => periodOption(p.number, null)));
+  select.appendChild(option(PASTE_ROSTER, 'Paste a roster…'));
+
+  const chosen = valueOf(picked.shared, picked.number);
+  select.value = chosen;
+  select.addEventListener('change', () => {
+    if (select.value === PASTE_ROSTER) {
+      select.value = chosen;
+      onPasteRoster();
+      return;
+    }
+    const [first, second] = select.value.split('/');
+    onPick(second ? first : null, Number(second ?? first));
+  });
   label.appendChild(select);
   return label;
+}
+
+/** Whose Shared roster this is, with what can be done to it while editing. */
+function sharedBar(shared: SharedRoster, onChange: () => void, { nameOnly = false } = {}): HTMLElement {
+  const bar = el('div', 'endgame-account');
+  const count = characterCount(shared.characters.length);
+  bar.appendChild(el('span', 'endgame-account-line', `Shared roster: ${shared.name} · ${count}`));
+  if (!nameOnly) {
+    bar.append(
+      button('Rename', 'uid-action', () => openRenameSharedDialog(shared, onChange)),
+      button('Remove', 'uid-action uid-action-danger', () => openRemoveSharedDialog(shared, onChange)),
+    );
+  }
+  return bar;
 }
 
 /** Says which stages of the Plan the period's layout no longer has. */
@@ -318,9 +378,9 @@ function setAsideNote(plan: Plan, layout: Stage[] | undefined, entry: (key: stri
   );
 }
 
-function summaryBar(period: ShownPeriod, region: Region, picker: HTMLElement | null): HTMLElement {
+function summaryBar(period: ShownPeriod, region: Region, picker: HTMLElement): HTMLElement {
   const summary = el('div', 'endgame-summary');
-  if (picker) summary.appendChild(picker);
+  summary.appendChild(picker);
   summary.appendChild(el('strong', 'endgame-period', `Period ${period.number} · ${STATUS[period.status]}`));
   // Bans mean nothing once a period is over.
   if (period.status !== 'ended') summary.appendChild(el('span', 'endgame-bans', bansLine(period)));
@@ -348,28 +408,48 @@ export function renderEndgameView(
   modes.appendChild(mode);
 
   const placeholder = el('p', 'endgame-placeholder empty');
-  const uid = getActiveAccount('hsr')?.uid ?? null;
-  const roster = uid ? loadRoster(uid) : null;
-  const choices = periodChoices(current, records, uid, state.unsaved);
+  const account = getActiveAccount('hsr');
+  const uid = account?.uid ?? null;
+  const sharedRosters = loadShared();
+  const shared = sharedRosters.find((s) => s.id === state.shared) ?? null;
+  // One removed since it was picked leaves the tab on the current Plan.
+  if (state.shared && !shared) state.viewing = state.shared = null;
+  const owner = shared ? sharedOwner(shared.id) : uid;
+  const roster = shared ? { importedAt: 0, characters: shared.characters } : uid ? loadRoster(uid) : null;
+  const ownChoices = periodChoices(current, records, uid, state.unsaved);
+  const custom = sharedRosters.map((s) => ({
+    shared: s,
+    periods: periodChoices(current, records, sharedOwner(s.id), state.unsaved),
+  }));
+  const choices = custom.find((c) => c.shared === shared)?.periods ?? ownChoices;
   let period = choices.find((c) => c.number === state.viewing);
   if (!period) {
     period = current;
     state.viewing = null;
   }
   const { record } = period;
-  const picker = choices.length > 1
-    ? planPicker(choices, period, (number) => {
-        state.viewing = number === current.number ? null : number;
-        state.held = null;
-        onChange();
-      })
-    : null;
+  const show = (sharedId: string | null, number: number) => {
+    state.shared = sharedId;
+    state.viewing = number === current.number ? null : number;
+    state.held = null;
+    state.markFailed = false;
+    onChange();
+  };
+  const pasteRoster = () => openPasteRosterDialog((id) => show(id, current.number));
+  const picker = planPicker(
+    ownChoices,
+    custom,
+    { shared: state.shared, number: period.number },
+    show,
+    pasteRoster,
+  );
 
   // A Plan the browser refused to store stays on screen until it is stored.
-  const planKey = planKeyOf(uid, period.number);
+  const planKey = planKeyOf(owner, period.number);
   const unsaved = state.unsaved.get(planKey);
-  let plan = uid ? (unsaved ?? loadPlan(uid, period.number)) : null;
-  const marks = uid ? loadMarks(uid) : {};
+  let plan = owner ? (unsaved ?? loadPlan(owner, period.number)) : null;
+  // A Shared roster already holds its owner's Hand marks.
+  const marks = !shared && uid ? loadMarks(uid) : {};
   const entries = rosterEntries(roster?.characters ?? null, record, marks, plan?.paths);
   const byKey = new Map(entries.map((e) => [e.key, e]));
   const entry = (key: string) => byKey.get(key) ?? unknownEntry(key);
@@ -379,11 +459,12 @@ export function renderEndgameView(
     state.held = null;
     state.undo = null;
     const bar = el('div', 'endgame-planbar');
-    const switcher = renderUidSwitcher('hsr', onChange);
+    const switcher = shared ? null : renderUidSwitcher('hsr', onChange);
+    if (shared) bar.appendChild(sharedBar(shared, onChange, { nameOnly: true }));
     if (switcher) {
-      const account = el('div', 'endgame-account');
-      account.appendChild(switcher);
-      bar.appendChild(account);
+      const line = el('div', 'endgame-account');
+      line.appendChild(switcher);
+      bar.appendChild(line);
     }
     const note = setAsideNote(plan!, record?.stages, entry);
     if (note) bar.appendChild(note);
@@ -398,14 +479,14 @@ export function renderEndgameView(
   if (plan && !unsaved && !board) {
     const pinned = withPaths(plan, entries);
     const { editedAt } = plan;
-    if (pinned !== plan && savePlan(uid!, pinned, () => editedAt)) plan = pinned;
+    if (pinned !== plan && savePlan(owner!, pinned, () => editedAt)) plan = pinned;
   }
   // Undo goes once another account or period is shown, or a sync replaces the Plan.
   if (state.undo && (state.undo.planKey !== planKey || (!unsaved && plan?.editedAt !== state.undo.editedAt))) {
     state.undo = null;
   }
   // A pick-up belongs to the account it was made on.
-  if (state.held && (state.held.uid !== uid || !plan?.team.includes(state.held.key))) state.held = null;
+  if (state.held && (state.held.owner !== owner || !plan?.team.includes(state.held.key))) state.held = null;
   const held = state.held?.key ?? null;
   const change = (next: Plan) => {
     if (next === plan && !unsaved) return;
@@ -424,18 +505,20 @@ export function renderEndgameView(
     }
     if (state.held && !next.team.includes(state.held.key)) state.held = null;
     const pinned = withPaths(next, entries);
-    if (savePlan(uid!, pinned, () => editedAt)) state.unsaved.delete(planKey);
+    if (savePlan(owner!, pinned, () => editedAt)) state.unsaved.delete(planKey);
     else state.unsaved.set(planKey, pinned);
     onChange();
   };
   const hold = (key: string | null) => {
-    state.held = key ? { uid: uid!, key } : null;
+    state.held = key ? { owner: owner!, key } : null;
     onChange();
   };
-  const mark = (key: string, owned: boolean) => {
-    state.markFailed = !setMark(uid!, key, owned);
-    onChange();
-  };
+  const mark = shared
+    ? null
+    : (key: string, owned: boolean) => {
+        state.markFailed = !setMark(uid!, key, owned);
+        onChange();
+      };
   const planned = state.difficulty === PLANNED_DIFFICULTY;
   const found = plan ? conflicts(plan, record, entries) : new Map<string, string[]>();
 
@@ -460,11 +543,50 @@ export function renderEndgameView(
       !!roster,
       state.conesOpen,
       (open) => (state.conesOpen = open),
+      shared ? 'this Shared roster' : undefined,
     );
+  const pastePlan = () =>
+    openPastePlanDialog({
+      uid: uid!,
+      account: account!.nickname ? `UID ${uid} (${account!.nickname})` : `UID ${uid}`,
+      current,
+      records,
+      entry: (pasted) => {
+        const named = new Map(rosterEntries(roster?.characters ?? null, null, marks, pasted.paths).map((e) => [e.key, e]));
+        return (key) => named.get(key) ?? unknownEntry(key);
+      },
+      layout: (number) => records.find((r) => r.number === number)?.stages,
+      hasPlan: (number) =>
+        !!(state.unsaved.get(planKeyOf(uid, number)) ?? loadPlan(uid!, number)).team.length,
+      onSaved: (pasted, stored) => {
+        const key = planKeyOf(uid, pasted.period);
+        if (stored) state.unsaved.delete(key);
+        else state.unsaved.set(key, pasted);
+        // It would bring back the Plan from before the paste.
+        state.undo = null;
+        show(null, pasted.period);
+      },
+    });
+  /** Passing the Roster or the Plan on as text, and taking a Plan back. */
+  const sharing = (shown: Plan) => {
+    const actions: HTMLButtonElement[] = [];
+    if (shared) {
+      const copy = button('Copy plan', 'uid-action', () => openCopyDialog('Copy plan', planText(shown)));
+      copy.disabled = !shown.team.length;
+      actions.push(copy);
+    } else {
+      const copy = button('Copy roster', 'uid-action', () =>
+        openCopyDialog('Copy roster', rosterText(roster?.characters ?? [], marks)),
+      );
+      copy.disabled = !entries.some((e) => e.owned);
+      actions.push(copy, button('Paste a plan', 'uid-action', pastePlan));
+    }
+    return group('endgame-share', 'Copy and paste', actions);
+  };
   /** The counts and what is wrong with storing or showing the Plan. */
   const planBar = (shown: ShownPlan) => {
     const bar = el('div', 'endgame-planbar');
-    bar.appendChild(el('p', 'endgame-counts', countsLine(shown.plan, shown.layout, shown.conflicts)));
+    bar.append(el('p', 'endgame-counts', countsLine(shown.plan, shown.layout, shown.conflicts)), sharing(shown.plan));
     const note = setAsideNote(shown.plan, shown.layout, entry);
     if (note) bar.appendChild(note);
     if (unsaved) bar.appendChild(unsavedAlert('Plan'));
@@ -474,12 +596,16 @@ export function renderEndgameView(
   if (plan && board) {
     const shown: ShownPlan = { plan, layout: record?.stages, entry, conflicts: found };
     const bar = planBar(shown);
-    const account = el('div', 'endgame-account');
-    account.appendChild(renderUidSwitcher('hsr', onChange, { switchOnly: true })!);
+    let line: HTMLElement;
+    if (shared) line = sharedBar(shared, onChange, { nameOnly: true });
+    else {
+      line = el('div', 'endgame-account');
+      line.appendChild(renderUidSwitcher('hsr', onChange, { switchOnly: true })!);
+    }
     const pane = boardPane(shown, layoutPreview(record), unusedCones(plan));
     // The account can be switched at any Difficulty.
     for (const node of [...bar.children, pane]) (node as HTMLElement).hidden = !planned;
-    bar.prepend(account);
+    bar.prepend(line);
     view.append(...header, bar, placeholder, pane);
     return view;
   }
@@ -493,7 +619,13 @@ export function renderEndgameView(
         : null,
     toggle: (key) => change(plan.team.includes(key) ? removeFromTeam(plan, key) : addToTeam(plan, key)),
   } : null;
-  edit.appendChild(renderRosterPane(uid, roster, entries, state.filters, team, onChange));
+  const ownedCount = entries.filter((e) => e.owned).length;
+  const rosterLine = shared
+    ? sharedBar(shared, onChange)
+    : uid
+      ? accountBar(uid, roster, ownedCount, onChange)
+      : null;
+  edit.appendChild(renderRosterPane(rosterLine, entries, state.filters, team));
 
   const parts: HTMLElement[] = [];
   let bar: HTMLElement | null = null;
@@ -525,7 +657,7 @@ export function renderEndgameView(
       });
     }
   } else {
-    edit.appendChild(startPanel(onChange));
+    edit.appendChild(startPanel(onChange, pasteRoster));
   }
 
   for (const node of parts) node.hidden = !planned;

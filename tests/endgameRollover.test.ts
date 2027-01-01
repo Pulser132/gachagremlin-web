@@ -58,10 +58,10 @@ beforeEach(() => {
 describe('the next period', () => {
   it('is offered only once it has a record', () => {
     mount();
-    expect(picker()).toBeNull();
+    expect(options()).toEqual(['Period 1', 'Paste a roster…']);
     records = [one, two];
     mount();
-    expect(options()).toEqual(['Period 1', 'Period 2 (next)']);
+    expect(options()).toEqual(['Period 1', 'Period 2 (next)', 'Paste a roster…']);
     expect(picker().value).toBe('1');
   });
 
@@ -133,7 +133,7 @@ describe('past Plans', () => {
     current = { number: 4, record: null, status: 'running' };
     mount();
     expect(picker().value).toBe('4');
-    expect(options()).toEqual(['Period 4', 'Period 1 (past)']);
+    expect(options()).toEqual(['Period 4', 'Period 1 (past)', 'Paste a roster…']);
   });
 
   it('shows only who played which stage, with current Eidolons and Light Cones', () => {

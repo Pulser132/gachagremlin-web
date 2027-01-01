@@ -161,7 +161,9 @@ _Avoid_: Unequipped Light Cone (one held by nobody)
   by `src/ui/endgameView.ts`, an ended period's Plan by `pastPlan.ts`), each account's imported Roster and Hand marks (shown by
   `src/ui/rosterPane.ts`), the rules and storage of each Plan (`plan.ts`, `planStore.ts`;
   its panes are `src/ui/planPanes.ts`, and the view-only Board is `boardPane.ts`), the Unused Light Cones of a period
-  (`unusedCones.ts`, shown by `src/ui/unusedConesPanel.ts`), and the generated character and Light Cone lists.
+  (`unusedCones.ts`, shown by `src/ui/unusedConesPanel.ts`), the Shared rosters and the text a Roster or
+  Custom plan is copied as (`sharedStore.ts`, `sharing.ts`; their dialogs are `src/ui/sharingDialogs.ts`),
+  and the generated character and Light Cone lists.
 - `src/data/cache.ts` — generic localStorage TTL cache wrapping either source,
   namespaced by storage prefix.
 - `src/data/wishes/banners.ts` — per-game Banner group / pity config, the

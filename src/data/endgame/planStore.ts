@@ -1,8 +1,9 @@
 /**
  * Each Star Rail UID's Plans, one per Challenge period, together under
- * `gachagremlin:plans:hsr:<uid>`.
+ * `gachagremlin:plans:hsr:<uid>`. A Shared roster's are kept the same way, with
+ * its `sharedOwner` in place of the UID.
  */
-import { emptyPlan, STAGE_SIZE, type Plan, type Slots } from './plan.ts';
+import { emptyPlan, readStages, type Plan } from './plan.ts';
 
 const plansKey = (uid: string) => `gachagremlin:plans:hsr:${uid}`;
 
@@ -23,17 +24,13 @@ const isKey = (value: unknown): value is string => typeof value === 'string';
 export function loadPlan(uid: string, period: number): Plan {
   const stored = loadPlans(uid)[period];
   if (!stored || !Array.isArray(stored.team)) return emptyPlan(period);
-  const stages = Object.entries(stored.stages ?? {}).map(([id, slots]): [string, Slots] => [
-    id,
-    Array.from({ length: STAGE_SIZE }, (_, i) => (Array.isArray(slots) && isKey(slots[i]) ? slots[i] : null)),
-  ]);
   return {
     ...emptyPlan(period),
     editedAt: stored.editedAt ?? 0,
     team: stored.team.filter(isKey),
     copies: stored.copies ?? {},
     paths: stored.paths ?? {},
-    stages: Object.fromEntries(stages),
+    stages: readStages(stored.stages, isKey),
     sides: stored.sides ?? {},
   };
 }

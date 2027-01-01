@@ -37,8 +37,8 @@ export interface PlanView extends ShownPlan {
   held: string | null;
   hold: (key: string | null) => void;
   change: (next: Plan) => void;
-  /** Makes or takes back a Hand mark. */
-  mark: (key: string, owned: boolean) => void;
+  /** Makes or takes back a Hand mark; null on a Shared roster. */
+  mark: ((key: string, owned: boolean) => void) | null;
 }
 
 export function toggle(label: string, pressed: boolean, onPress: () => void): HTMLButtonElement {
@@ -77,7 +77,7 @@ function holdingPanel(view: PlanView, held: string): HTMLElement {
   }
 
   // A character the site doesn't know has nothing to mark.
-  if (!imported && paths.length) {
+  if (mark && !imported && paths.length) {
     const marking = button(owned ? 'Remove Hand mark' : 'Mark as owned', 'uid-action', () => mark(held, !owned));
     marking.dataset.focus = 'mark';
     panel.appendChild(marking);

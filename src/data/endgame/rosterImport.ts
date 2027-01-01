@@ -25,6 +25,9 @@ export interface RosterCharacter {
   element: Element | null;
   rarity: number;
   lightCone: RosterLightCone | null;
+  /** Hand-marked in a Shared roster: owned, but the level, Eidolon and Light
+   * Cone are unknown (stored as 0, 0 and null). */
+  buildUnknown?: true;
 }
 
 export type RosterParseResult =

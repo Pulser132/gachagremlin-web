@@ -109,7 +109,7 @@ describe('the Board', () => {
   });
 
   it('has no Import, Clear, Rename or Remove, and no Roster to pick from', () => {
-    expect(buttons()).toEqual(["Isee's Odyssey", 'Edit', 'Board']);
+    expect(buttons()).toEqual(["Isee's Odyssey", 'Edit', 'Board', 'Copy roster', 'Paste a plan']);
     expect($('.endgame-roster')).toBeNull();
     expect($('select[aria-label="Switch account (UID)"]')).not.toBeNull();
   });

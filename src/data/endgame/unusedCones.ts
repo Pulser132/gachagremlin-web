@@ -29,7 +29,7 @@ export interface ConeGroup {
 
 export interface UnusedCones {
   groups: ConeGroup[];
-  /** Banned characters owned only by Hand mark. */
+  /** Banned characters owned only by Hand mark, so with no known build. */
   unknown: string[];
 }
 
@@ -42,13 +42,15 @@ const coneName = ({ id, name }: RosterLightCone) => listedCone(id)?.name ?? name
 /** The list's values take over from the import's once it has the character. */
 const formOf = (id: number) => CHARACTERS.find((c) => c.id === id);
 
+const hasBuild = (c: RosterCharacter) => !c.buildUnknown;
+
 /** The imported character behind an entry. The import has one Path of
  * Trailblazer and March 7th; the others' builds are unknown. */
 export function importedForm(
   entry: RosterEntry,
   imported: readonly RosterCharacter[],
 ): RosterCharacter | undefined {
-  return imported.find((c) => keyOf(c.id) === entry.key && (formOf(c.id) ?? c).path === entry.path);
+  return imported.find((c) => hasBuild(c) && keyOf(c.id) === entry.key && (formOf(c.id) ?? c).path === entry.path);
 }
 
 export function coneLine(cone: RosterLightCone): string {
@@ -111,5 +113,6 @@ export function unusedLightCones(
         .map((e) => ({ name: e.name, holds: holds(e, copyOf(plan, e.key, e), imported ?? []) })),
     }));
 
-  return { groups, unknown: owned.filter((e) => e.banned && e.owned && !e.imported).map((e) => e.name) };
+  const built = new Set((imported ?? []).filter(hasBuild).map((c) => keyOf(c.id)));
+  return { groups, unknown: owned.filter((e) => e.banned && e.owned && !built.has(e.key)).map((e) => e.name) };
 }
